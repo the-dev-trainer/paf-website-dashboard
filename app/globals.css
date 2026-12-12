@@ -1,26 +1,355 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* Brand palette: purple, black and light grey. */
+  --color-ink: #0b0b0d;          /* black */
+  --color-night: #17171a;        /* dark grey surface */
+  --color-plum: #231b36;         /* dark purple, hover on dark cards */
+  --color-steel: #5d5d66;        /* body text on light */
+  --color-fog: #a3a3ad;          /* body text on dark */
+  --color-line: #dedde2;         /* hairlines on light */
+  --color-mist: #ececef;         /* light grey section background */
+  --color-paper: #f6f6f7;        /* light grey page background */
+  --color-purple: #b39dfa;       /* light purple accent, readable on black */
+  --color-purple-deep: #6a4fc4;  /* deeper purple, readable on light grey */
+  --color-violet: #6a4fc4;
+  --color-violet-soft: #e6e0f8;
+
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-purple);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-purple);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* Wide, heavy headline cut, like the lettering on the studio sign. */
+.font-wide {
+  font-stretch: 118%;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* Small label above a heading. */
+.label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Image placeholder, only used while a slot has no photo. */
+.ph {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, #231b36, #0b0b0d);
+}
+.ph[data-tone="light"] {
+  background: linear-gradient(160deg, #e6e0f8, #dedde2);
+}
+
+/* Scroll reveal. The `js` class is set inline, so content stays visible without JS. */
+.js [data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 0.8s var(--ease-out-soft),
+    transform 0.8s var(--ease-out-soft);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.js [data-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translate3d(0, 20px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+.rise {
+  animation: rise 1s var(--ease-out-soft) both;
+  animation-delay: var(--rise-delay, 0ms);
+}
+
+/* Scrolling band of disciplines */
+@keyframes marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-50%, 0, 0); }
+}
+.marquee {
+  animation: marquee 32s linear infinite;
+}
+.marquee-wrap:hover .marquee {
+  animation-play-state: paused;
+}
+
+/* Gentle float for the small hero photo */
+@keyframes float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50%      { transform: translate3d(0, -12px, 0); }
+}
+.float {
+  animation: float 6s ease-in-out infinite;
+}
+
+/* Slow settle-in zoom for the main hero photo */
+@keyframes settle {
+  from { transform: scale(1.12); }
+  to   { transform: scale(1); }
+}
+.settle {
+  animation: settle 2.4s var(--ease-out-soft) both;
+}
+
+/* Cards lift slightly on hover */
+.lift {
+  transition: transform 0.5s var(--ease-out-soft), box-shadow 0.5s var(--ease-out-soft);
+}
+.lift:hover {
+  transform: translate3d(0, -6px, 0);
+  box-shadow: 0 24px 50px -24px rgb(11 11 13 / 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee, .float, .settle { animation: none !important; }
+  .lift:hover { transform: none; }
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  .js [data-reveal] { opacity: 1; transform: none; }
+}
+
+/* ================================================================== */
+/* PAF Insights (coach dashboard)                                      */
+/* Every colour is a token so the four themes switch consistently.     */
+/* ================================================================== */
+
+@theme inline {
+  --color-in-bg: var(--in-bg);
+  --color-in-surface: var(--in-surface);
+  --color-in-subtle: var(--in-subtle);
+  --color-in-border: var(--in-border);
+  --color-in-fg: var(--in-fg);
+  --color-in-muted: var(--in-muted);
+  --color-in-faint: var(--in-faint);
+  --color-in-accent: var(--in-accent);
+  --color-in-accent-fg: var(--in-accent-fg);
+  --color-in-accent-soft: var(--in-accent-soft);
+  --color-in-accent-text: var(--in-accent-text);
+  --color-in-side: var(--in-side);
+  --color-in-side-fg: var(--in-side-fg);
+  --color-in-side-muted: var(--in-side-muted);
+  --color-in-side-hover: var(--in-side-hover);
+  --color-in-side-active: var(--in-side-active);
+  --color-in-side-active-fg: var(--in-side-active-fg);
+  --color-in-side-border: var(--in-side-border);
+  --color-in-ok: var(--in-ok);
+  --color-in-ok-soft: var(--in-ok-soft);
+  --color-in-warn: var(--in-warn);
+  --color-in-warn-soft: var(--in-warn-soft);
+  --color-in-urgent: var(--in-urgent);
+  --color-in-urgent-soft: var(--in-urgent-soft);
+  --color-in-done: var(--in-done);
+  --color-in-done-soft: var(--in-done-soft);
+}
+
+/* PAF Purple (default) */
+.insights {
+  --in-bg: #f3f2f6;
+  --in-surface: #ffffff;
+  --in-subtle: #f7f6fa;
+  --in-border: #e5e2eb;
+  --in-fg: #17151c;
+  --in-muted: #67636f;
+  --in-faint: #9b97a3;
+  --in-accent: #4b2fae;
+  --in-accent-fg: #ffffff;
+  --in-accent-soft: #ece7fa;
+  --in-accent-text: #4b2fae;
+  --in-side: #33236b;
+  --in-side-fg: #ffffff;
+  --in-side-muted: rgb(255 255 255 / 0.62);
+  --in-side-hover: rgb(255 255 255 / 0.07);
+  --in-side-active: rgb(255 255 255 / 0.13);
+  --in-side-active-fg: #ffffff;
+  --in-side-border: rgb(255 255 255 / 0.1);
+  --in-ok: #2c7a57;
+  --in-ok-soft: #e6f2ec;
+  --in-warn: #9a5a06;
+  --in-warn-soft: #faefdc;
+  --in-urgent: #b4281c;
+  --in-urgent-soft: #fcebe9;
+  --in-done: #4b2fae;
+  --in-done-soft: #ece7fa;
+  color-scheme: light;
+  background: var(--in-bg);
+  color: var(--in-fg);
+}
+
+.insights[data-theme="charcoal"] {
+  --in-bg: #131316;
+  --in-surface: #1b1b1f;
+  --in-subtle: #222227;
+  --in-border: #2c2c33;
+  --in-fg: #f1f1f3;
+  --in-muted: #9d9ca7;
+  --in-faint: #6e6d78;
+  --in-accent: #b39dfa;
+  --in-accent-fg: #121214;
+  --in-accent-soft: rgb(179 157 250 / 0.14);
+  --in-accent-text: #c3b1fb;
+  --in-side: #0d0d10;
+  --in-side-fg: #f1f1f3;
+  --in-side-muted: rgb(241 241 243 / 0.55);
+  --in-side-hover: rgb(255 255 255 / 0.05);
+  --in-side-active: rgb(179 157 250 / 0.14);
+  --in-side-active-fg: #c3b1fb;
+  --in-side-border: rgb(255 255 255 / 0.07);
+  --in-ok: #5fc494;
+  --in-ok-soft: rgb(95 196 148 / 0.13);
+  --in-warn: #f0b35a;
+  --in-warn-soft: rgb(240 179 90 / 0.13);
+  --in-urgent: #f47c70;
+  --in-urgent-soft: rgb(244 124 112 / 0.13);
+  --in-done: #c3b1fb;
+  --in-done-soft: rgb(179 157 250 / 0.14);
+  color-scheme: dark;
+}
+
+.insights[data-theme="midnight"] {
+  --in-bg: #0c1020;
+  --in-surface: #131931;
+  --in-subtle: #19203a;
+  --in-border: #242c4a;
+  --in-fg: #eceff8;
+  --in-muted: #8e95b1;
+  --in-faint: #626a88;
+  --in-accent: #8f7bf6;
+  --in-accent-fg: #ffffff;
+  --in-accent-soft: rgb(143 123 246 / 0.16);
+  --in-accent-text: #a99af9;
+  --in-side: #1a1547;
+  --in-side-fg: #ffffff;
+  --in-side-muted: rgb(255 255 255 / 0.58);
+  --in-side-hover: rgb(255 255 255 / 0.06);
+  --in-side-active: rgb(255 255 255 / 0.12);
+  --in-side-active-fg: #ffffff;
+  --in-side-border: rgb(255 255 255 / 0.08);
+  --in-ok: #5cc6a0;
+  --in-ok-soft: rgb(92 198 160 / 0.13);
+  --in-warn: #f2b65e;
+  --in-warn-soft: rgb(242 182 94 / 0.13);
+  --in-urgent: #f5806f;
+  --in-urgent-soft: rgb(245 128 111 / 0.14);
+  --in-done: #a99af9;
+  --in-done-soft: rgb(143 123 246 / 0.16);
+  color-scheme: dark;
+}
+
+.insights[data-theme="light"] {
+  --in-bg: #f7f7f8;
+  --in-surface: #ffffff;
+  --in-subtle: #f9f9fa;
+  --in-border: #e6e6e9;
+  --in-fg: #111114;
+  --in-muted: #696973;
+  --in-faint: #9d9da6;
+  --in-accent: #4b2fae;
+  --in-accent-fg: #ffffff;
+  --in-accent-soft: #efebfb;
+  --in-accent-text: #4b2fae;
+  --in-side: #ffffff;
+  --in-side-fg: #17151c;
+  --in-side-muted: #6b6775;
+  --in-side-hover: #f5f4f8;
+  --in-side-active: #efebfb;
+  --in-side-active-fg: #4b2fae;
+  --in-side-border: #e6e6e9;
+  --in-ok: #2c7a57;
+  --in-ok-soft: #e6f2ec;
+  --in-warn: #9a5a06;
+  --in-warn-soft: #faefdc;
+  --in-urgent: #b4281c;
+  --in-urgent-soft: #fcebe9;
+  --in-done: #4b2fae;
+  --in-done-soft: #efebfb;
+  color-scheme: light;
+}
+
+.insights :focus-visible {
+  outline: 2px solid var(--in-accent);
+  outline-offset: 2px;
+}
+
+/* Native <dialog> used for confirmations and forms */
+.in-dialog {
+  margin: auto;
+  border: 1px solid var(--in-border);
+  background: var(--in-surface);
+  color: var(--in-fg);
+  border-radius: 14px;
+  padding: 0;
+  width: min(30rem, calc(100vw - 2rem));
+  box-shadow: 0 30px 80px -30px rgb(10 10 20 / 0.45);
+}
+.in-dialog-wide {
+  width: min(38rem, calc(100vw - 2rem));
+}
+.in-dialog::backdrop {
+  background: rgb(12 10 20 / 0.45);
+  backdrop-filter: blur(2px);
+}
+.in-dialog[open] {
+  animation: in-pop 0.22s var(--ease-out-soft);
+}
+@keyframes in-pop {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Progress bar fill animates when a session is added */
+.in-progress-fill {
+  transition: width 0.7s var(--ease-out-soft);
+}
+
+@keyframes in-skeleton {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+.in-skeleton {
+  background: var(--in-subtle);
+  border-radius: 6px;
+  animation: in-skeleton 1.4s ease-in-out infinite;
+}
+
+@keyframes in-toast {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+.in-toast {
+  animation: in-toast 0.3s var(--ease-out-soft);
 }
