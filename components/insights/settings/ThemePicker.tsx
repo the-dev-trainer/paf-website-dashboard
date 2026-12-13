@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { IconCheck } from "../icons";
 import { useToast } from "../Toaster";
+import { THEME_COOKIE, insightsRoot, savePref } from "@/lib/insights/prefs";
 
 const THEMES = [
   { id: "purple", name: "PAF Purple", hint: "Par défaut", side: "#33236b", bg: "#f3f2f6", surface: "#ffffff", accent: "#4b2fae" },
@@ -11,7 +12,6 @@ const THEMES = [
   { id: "light", name: "Light Professional", hint: "Clair", side: "#ffffff", bg: "#f7f7f8", surface: "#ffffff", accent: "#4b2fae" },
 ] as const;
 
-const KEY = "paf-insights-theme";
 
 export function ThemePicker() {
   const toast = useToast();
@@ -19,18 +19,18 @@ export function ThemePicker() {
 
   useEffect(() => {
     // Read the saved choice after mount (localStorage is not available on the server).
-    const root = document.querySelector(".insights");
+    const root = insightsRoot();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCurrent(root?.getAttribute("data-theme") ?? "purple");
   }, []);
 
   const apply = (id: string, name: string) => {
-    const root = document.querySelector(".insights");
+    const root = insightsRoot();
     if (!root) return;
     if (id === "purple") root.removeAttribute("data-theme");
     else root.setAttribute("data-theme", id);
     try {
-      localStorage.setItem(KEY, id);
+      savePref(THEME_COOKIE, id);
     } catch {}
     setCurrent(id);
     toast({ tone: "success", title: `Thème ${name} appliqué` });

@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  SIDEBAR_COOKIE,
+  THEME_COOKIE,
+  insightsRoot,
+  isThemeId,
+  savePref,
+  type InsightsPrefs,
+} from "@/lib/insights/prefs";
 import { Sidebar } from "./Sidebar";
 import { Toaster } from "./Toaster";
 import { Topbar, type TopbarCoach, type TopbarNotification } from "./Topbar";
@@ -10,32 +18,71 @@ export function AppShell({
   dateLabel,
   notifications,
   unread,
+  prefs,
   children,
 }: {
   coach: TopbarCoach;
   dateLabel: string;
   notifications: TopbarNotification[];
   unread: number;
+  /** Saved theme and sidebar state, read from cookies on the server. */
+  prefs: InsightsPrefs;
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
 
+  // One-time move of choices saved by the previous version (localStorage) to cookies.
+  useEffect(() => {
+    if (
+      document.cookie.includes(`${THEME_COOKIE}=`) ||
+      document.cookie.includes(`${SIDEBAR_COOKIE}=`)
+    )
+      return;
+    try {
+      const theme = localStorage.getItem(THEME_COOKIE);
+      const sidebar = localStorage.getItem(SIDEBAR_COOKIE);
+      const root = insightsRoot();
+      if (isThemeId(theme)) {
+        savePref(THEME_COOKIE, theme);
+        if (theme !== "purple") root?.setAttribute("data-theme", theme);
+      }
+      if (sidebar === "collapsed") {
+        savePref(SIDEBAR_COOKIE, sidebar);
+        root?.setAttribute("data-collapsed", "true");
+      }
+    } catch {}
+  }, []);
+
   return (
-    <Toaster>
-      <Sidebar unread={unread} mobileOpen={mobileOpen} onMobileClose={closeMobile} />
-      <div className="min-h-svh transition-[padding] duration-300 ease-out-soft lg:pl-64 group-data-[collapsed=true]/insights:lg:pl-[4.5rem]">
-        <Topbar
-          coach={coach}
-          dateLabel={dateLabel}
-          notifications={notifications}
+    <div
+      data-insights-root
+      data-theme={prefs.theme === "purple" ? undefined : prefs.theme}
+      data-collapsed={prefs.collapsed ? "true" : undefined}
+      className="insights group/insights min-h-svh"
+    >
+      <Toaster>
+        <Sidebar
           unread={unread}
-          onMenu={() => setMobileOpen(true)}
+          mobileOpen={mobileOpen}
+          onMobileClose={closeMobile}
         />
-        <main id="contenu" className="mx-auto w-full max-w-[84rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          {children}
-        </main>
-      </div>
-    </Toaster>
+        <div className="min-h-svh transition-[padding] duration-300 ease-out-soft lg:pl-64 group-data-[collapsed=true]/insights:lg:pl-[4.5rem]">
+          <Topbar
+            coach={coach}
+            dateLabel={dateLabel}
+            notifications={notifications}
+            unread={unread}
+            onMenu={() => setMobileOpen(true)}
+          />
+          <main
+            id="contenu"
+            className="mx-auto w-full max-w-[84rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+          >
+            {children}
+          </main>
+        </div>
+      </Toaster>
+    </div>
   );
 }

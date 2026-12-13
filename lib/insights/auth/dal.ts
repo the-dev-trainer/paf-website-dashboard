@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -15,6 +16,10 @@ import type { Client, Coach } from "../types";
 
 /** The signed-in Supabase user, verified (JWT signature checked), once per request. */
 export const getAuthUser = cache(async (): Promise<{ id: string; email: string } | null> => {
+  // Signed-in pages are per request: the token check and the pages after it
+  // read the current time, which must stay out of any prerender (Partial
+  // Prefetching can resolve cookies while prerendering).
+  await io();
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.getClaims();
   if (error || !data?.claims?.sub) return null;

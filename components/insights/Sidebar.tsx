@@ -1,5 +1,6 @@
 "use client";
 
+import { SIDEBAR_COOKIE, insightsRoot, savePref } from "@/lib/insights/prefs";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -54,13 +55,13 @@ export function Sidebar({
   }, [pathname, onMobileClose]);
 
   const toggleCollapsed = () => {
-    const root = document.querySelector<HTMLElement>(".insights");
+    const root = insightsRoot();
     if (!root) return;
     const collapsed = root.getAttribute("data-collapsed") === "true";
     if (collapsed) root.removeAttribute("data-collapsed");
     else root.setAttribute("data-collapsed", "true");
     try {
-      localStorage.setItem("paf-insights-sidebar", collapsed ? "expanded" : "collapsed");
+      savePref(SIDEBAR_COOKIE, collapsed ? "expanded" : "collapsed");
     } catch {}
     force((n) => n + 1);
   };

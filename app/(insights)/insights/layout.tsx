@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { AppShell } from "@/components/insights/AppShell";
 import type { TopbarNotification } from "@/components/insights/Topbar";
@@ -6,6 +7,7 @@ import { requireCoach } from "@/lib/insights/auth/dal";
 import { formatDateLong, formatRelative } from "@/lib/insights/domain/dates";
 import { notificationMessage } from "@/lib/insights/services/notifications";
 import { listNotifications } from "@/lib/insights/services/queries";
+import { readPrefs } from "@/lib/insights/prefs";
 
 // Private, per-request area: no static shell to validate.
 export const instant = false;
@@ -20,6 +22,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 async function Shell({ children }: { children: React.ReactNode }) {
   const coach = await requireCoach();
+  const jar = await cookies();
+  const prefs = readPrefs((name) => jar.get(name)?.value);
   const all = await listNotifications();
   const unread = all.filter((n) => !n.readAt).length;
   const latest: TopbarNotification[] = [...all.filter((n) => !n.readAt), ...all.filter((n) => n.readAt)]
@@ -38,6 +42,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       dateLabel={formatDateLong(new Date())}
       notifications={latest}
       unread={unread}
+      prefs={prefs}
     >
       {children}
     </AppShell>
