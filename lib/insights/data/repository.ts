@@ -1,5 +1,6 @@
 import type {
   ActivityEntry,
+  Booking,
   Client,
   ClientPack,
   Coach,
@@ -14,20 +15,23 @@ type New<T> = Omit<T, "id">;
 /**
  * Storage contract for PAF Insights.
  *
- * The dashboard only ever talks to this interface. Today it is backed by a
- * local JSON file (json-store.ts); a Supabase implementation can replace it
- * without touching services, pages or components.
+ * The dashboard only ever talks to this interface. It is backed by
+ * Supabase (supabase-store.ts); services, pages and components never
+ * call Supabase directly.
  */
 export interface InsightsRepository {
   coaches: {
     list(): Promise<Coach[]>;
     get(id: ID): Promise<Coach | null>;
     findByEmail(email: string): Promise<Coach | null>;
+    findByUserId(userId: ID): Promise<Coach | null>;
     update(id: ID, patch: Partial<New<Coach>>): Promise<Coach>;
   };
   clients: {
     list(): Promise<Client[]>;
     get(id: ID): Promise<Client | null>;
+    findByEmail(email: string): Promise<Client | null>;
+    findByUserId(userId: ID): Promise<Client | null>;
     create(data: New<Client>): Promise<Client>;
     update(id: ID, patch: Partial<New<Client>>): Promise<Client>;
   };
@@ -45,9 +49,16 @@ export interface InsightsRepository {
     create(data: New<TrainingSession>): Promise<TrainingSession>;
     update(id: ID, patch: Partial<New<TrainingSession>>): Promise<TrainingSession>;
   };
+  bookings: {
+    list(filter?: { clientId?: ID; packId?: ID }): Promise<Booking[]>;
+    get(id: ID): Promise<Booking | null>;
+    create(data: New<Booking>): Promise<Booking>;
+    update(id: ID, patch: Partial<New<Booking>>): Promise<Booking>;
+  };
   consultations: {
     list(): Promise<Consultation[]>;
     get(id: ID): Promise<Consultation | null>;
+    findByAccessToken(token: string): Promise<Consultation | null>;
     create(data: New<Consultation>): Promise<Consultation>;
     update(id: ID, patch: Partial<New<Consultation>>): Promise<Consultation>;
   };
@@ -63,10 +74,11 @@ export interface InsightsRepository {
     create(data: New<ActivityEntry>): Promise<ActivityEntry>;
   };
   /**
-   * Run several operations atomically (one read, one write for the JSON
-   * store; a Postgres transaction or RPC with Supabase).
+   * Groups the operations of one business action. With Supabase the steps
+   * run one after another (the REST API has no multi-statement transaction);
+   * the rules that must never break under concurrency (pack capacity,
+   * cancellation limit, one active pack, one notification per threshold,
+   * one session per confirmation) are enforced by the database itself.
    */
   transaction<T>(fn: (tx: InsightsRepository) => Promise<T>): Promise<T>;
-  /** Development only: restore the demonstration data. */
-  reset(): Promise<void>;
 }

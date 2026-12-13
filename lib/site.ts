@@ -41,11 +41,17 @@ export const routes = {
   hero: "/#accueil",
   consultations: "/#consultations",
   programmes: "/#programmes",
+  boutique: "/#boutique",
   contact: "/#contact",
+  /** "Notre univers": the PAF portfolio page. */
+  univers: "/notre-univers",
   /** Coach login for PAF Insights (the coaches' dashboard). */
   login: "/connexion",
+  /** Client login for the client space (progress, sessions, bookings). */
+  clientLogin: "/espace-client/connexion",
   consultation: (slug: string) => `/consultations/${slug}`,
   programme: (slug: string) => `/cours-en-ligne/${slug}`,
+  shopCategory: (slug: string) => `/boutique/${slug}`,
 };
 
 /* ------------------------------------------------------------------ */
@@ -58,6 +64,8 @@ export type Consultation = {
   shortTitle: string;
   description: string;
   image: ImageRef;
+  /** Price in francs CFA, when the consultation can be booked online. */
+  price?: number;
   /** Not shown on the site until its title and text are confirmed. */
   draft?: boolean;
 };
@@ -66,6 +74,7 @@ const allConsultations: Consultation[] = [
   {
     slug: "generale",
     title: "Consultation générale",
+    price: 30000,
     shortTitle: "Générale",
     description:
       "Un premier échange approfondi pour faire le point sur votre condition physique, votre mode de vie et vos objectifs, afin de définir ensemble l’accompagnement qui vous correspond.",
@@ -78,6 +87,7 @@ const allConsultations: Consultation[] = [
   {
     slug: "nutritionnelle",
     title: "Consultation nutritionnelle",
+    price: 30000,
     shortTitle: "Nutritionnelle",
     description:
       "Un temps dédié à vos habitudes alimentaires, pour construire des repères clairs et réalistes au service de votre santé, de votre énergie et de vos objectifs sportifs.",
@@ -88,16 +98,16 @@ const allConsultations: Consultation[] = [
     },
   },
   {
-    slug: "a-confirmer",
-    draft: true,
-    title: "Consultation [intitulé à confirmer]",
-    shortTitle: "[Intitulé à confirmer]",
+    slug: "diastasis",
+    title: "Consultation diastasis",
+    shortTitle: "Diastasis",
+    price: 15000,
     description:
-      "[Description à confirmer] Ce troisième format de consultation sera présenté ici dès que son intitulé et son contenu auront été validés.",
+      "Une consultation dédiée au diastasis après la grossesse : évaluation de la sangle abdominale, puis rééducation par le travail respiratoire et le renforcement profond.",
     image: {
       src: null,
-      alt: "Consultation Peak Athletic Force",
-      placeholder: "Photo : 3e consultation",
+      alt: "Consultation diastasis chez Peak Athletic Force",
+      placeholder: "Photo : consultation diastasis",
     },
   },
 ];
@@ -116,6 +126,9 @@ export type Programme = {
   image: ImageRef;
 };
 
+/** Price of an online programme, in francs CFA (same for every programme). */
+export const PROGRAMME_PRICE = 100000;
+
 export const programmes: Programme[] = [
   {
     slug: "perte-de-poids",
@@ -123,10 +136,10 @@ export const programmes: Programme[] = [
     description:
       "Un programme progressif qui associe entraînement structuré et régularité, pour avancer durablement vers vos objectifs de composition corporelle.",
     image: {
-      src: "/images/hero/fondateurs-aroua-alioune.jpg", // TODO: dedicated photo for this programme
-      alt: "Programme en ligne Perte de poids",
+      src: "/images/univers/salle-8.jpg",
+      alt: "Programme en ligne Perte de poids : course sur tapis",
       placeholder: "Photo : perte de poids",
-      focus: "50% 35%",
+      focus: "50% 45%",
     },
   },
   {
@@ -135,10 +148,10 @@ export const programmes: Programme[] = [
     description:
       "Des séances orientées force et développement musculaire, avec une progression planifiée semaine après semaine.",
     image: {
-      src: "/images/fondateurs/coach-alioune.jpg", // TODO: dedicated photo for this programme
-      alt: "Programme en ligne Prise de muscle",
+      src: "/images/programmes/prise-de-muscle.jpg",
+      alt: "Programme en ligne Prise de muscle : dips aux anneaux",
       placeholder: "Photo : prise de muscle",
-      focus: "50% 40%",
+      focus: "50% 35%",
     },
   },
   {
@@ -147,10 +160,10 @@ export const programmes: Programme[] = [
     description:
       "Mobilité, renforcement et qualité du mouvement : des exercices pensés pour reprendre confiance dans votre corps, à votre rythme.",
     image: {
-      src: "/images/fondateurs/coach-aroua.jpg", // TODO: dedicated photo for this programme
-      alt: "Programme en ligne Rééducation et exercices",
+      src: "/images/univers/cas-genoux.jpg",
+      alt: "Programme en ligne Rééducation et exercices : stabilité du genou sur ballon",
       placeholder: "Photo : rééducation & mobilité",
-      focus: "50% 45%",
+      focus: "45% 50%",
     },
   },
   {
@@ -159,13 +172,168 @@ export const programmes: Programme[] = [
     description:
       "Calisthenics et mouvements fonctionnels pour gagner en force, en coordination et en aisance, à l’entraînement comme au quotidien.",
     image: {
-      src: "/images/hero/seance-entrainement.jpg", // TODO: dedicated photo for this programme
-      alt: "Programme en ligne Entraînement fonctionnel",
+      src: "/images/univers/seance-elastique.jpg",
+      alt: "Programme en ligne Entraînement fonctionnel : exercice à l’élastique",
       placeholder: "Photo : entraînement fonctionnel",
-      focus: "55% 60%",
+      focus: "50% 55%",
+    },
+  },
+  {
+    slug: "calisthenics-femmes",
+    title: "Calisthenics femmes",
+    description:
+      "Un programme de calisthenics pensé pour les femmes : apprendre les mouvements au poids du corps, gagner en force et en confiance, étape par étape.",
+    image: {
+      src: "/images/programmes/calisthenics-femmes.jpg",
+      alt: "Programme en ligne Calisthenics femmes : dips accompagnés par un coach",
+      placeholder: "Photo : calisthenics femmes",
+      focus: "60% 35%",
     },
   },
 ];
+
+/* ------------------------------------------------------------------ */
+/* Shop                                                                */
+/* ------------------------------------------------------------------ */
+
+/** Formats a price in francs CFA, e.g. 12000 → "12 000 FCFA". */
+export const formatPrice = (amount: number) => `${new Intl.NumberFormat("fr-FR").format(amount)} FCFA`;
+
+export type ShopProduct = {
+  /** Unique id, used by the cart. */
+  id: string;
+  name: string;
+  /** Short note shown under the name (e.g. the print colour). */
+  detail: string;
+  /** Price in francs CFA. */
+  price: number;
+  /** Sizes the customer picks from; omit for one-size items. */
+  sizes?: string[];
+  image: ImageRef;
+};
+
+export type ShopCategory = {
+  slug: string;
+  title: string;
+  description: string;
+  /** Call to action shown on the category card. */
+  cta: string;
+  image: ImageRef;
+  /** Heading of the category page's product list. */
+  listTitle: string;
+  /** Products listed on the category page; empty shows "bientôt disponible". */
+  products: ShopProduct[];
+};
+
+/** Price of a PAF t-shirt, in francs CFA. */
+const tshirtPrice = 12000;
+const tshirtSizes = ["S", "M", "L", "XL", "XXL"];
+
+/** WhatsApp number that receives shop orders (international format, digits only). */
+export const shopWhatsApp = "221781199613";
+
+export const shopCategories: ShopCategory[] = [
+  {
+    slug: "t-shirts",
+    title: "T-shirts",
+    description:
+      "Les t-shirts Peak Athletic Force, pensés pour l’entraînement comme pour le quotidien. Portez les couleurs de la salle.",
+    cta: "Voir les t-shirts",
+    image: {
+      src: "/images/boutique/t-shirt-paf.jpg",
+      alt: "T-shirt noir Peak Athletic Force, vu de face avec le logo PAF et de dos avec le motif sabre",
+      placeholder: "Photo : t-shirts PAF",
+      blur: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQABLAEsAAD/4QCARXhpZgAATU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEsAAAAAQAAASwAAAABAAOgAQADAAAAAQABAACgAgAEAAAAAQAAAAygAwAEAAAAAQAAAAkAAAAA/+0AOFBob3Rvc2hvcCAzLjAAOEJJTQQEAAAAAAAAOEJJTQQlAAAAAAAQ1B2M2Y8AsgTpgAmY7PhCfv/AABEIAAkADAMBIgACEQEDEQH/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/xAAfAQADAQEBAQEBAQEBAAAAAAAAAQIDBAUGBwgJCgv/xAC1EQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2wBDAAkJCQkJCRAJCRAWEBAQFh4WFhYWHiYeHh4eHiYuJiYmJiYmLi4uLi4uLi43Nzc3NzdAQEBAQEhISEhISEhISEj/2wBDAQsMDBIREh8RER9LMyozS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0v/3QAEAAH/2gAMAwEAAhEDEQA/AOrmv/Gf9s6nbwqPs8MDvbsYiVZsAqFPdueeSM9q6PwxcaxdaSs+sZEzO2AyeW20HA3L6/0ro6KAP//Z",
+    },
+    listTitle: "Cinq couleurs, un même esprit.",
+    products: [
+      {
+        id: "t-shirt-noir",
+        name: "T-shirt PAF noir",
+        detail: "Logo blanc et violet",
+        price: tshirtPrice,
+        sizes: tshirtSizes,
+        image: {
+          src: "/images/boutique/t-shirt-paf.jpg",
+          alt: "T-shirt PAF noir, vu de face et de dos avec le motif sabre",
+          placeholder: "Photo : t-shirt noir",
+          blur: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQABLAEsAAD/4QCARXhpZgAATU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEsAAAAAQAAASwAAAABAAOgAQADAAAAAQABAACgAgAEAAAAAQAAAAygAwAEAAAAAQAAAAkAAAAA/+0AOFBob3Rvc2hvcCAzLjAAOEJJTQQEAAAAAAAAOEJJTQQlAAAAAAAQ1B2M2Y8AsgTpgAmY7PhCfv/AABEIAAkADAMBIgACEQEDEQH/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/xAAfAQADAQEBAQEBAQEBAAAAAAAAAQIDBAUGBwgJCgv/xAC1EQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2wBDAAkJCQkJCRAJCRAWEBAQFh4WFhYWHiYeHh4eHiYuJiYmJiYmLi4uLi4uLi43Nzc3NzdAQEBAQEhISEhISEhISEj/2wBDAQsMDBIREh8RER9LMyozS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0v/3QAEAAH/2gAMAwEAAhEDEQA/AOrmv/Gf9s6nbwqPs8MDvbsYiVZsAqFPdueeSM9q6PwxcaxdaSs+sZEzO2AyeW20HA3L6/0ro6KAP//Z",
+        },
+      },
+      {
+        id: "t-shirt-blanc",
+        name: "T-shirt PAF blanc",
+        detail: "Logo et motif noirs",
+        price: tshirtPrice,
+        sizes: tshirtSizes,
+        image: {
+          src: "/images/boutique/t-shirt-paf-blanc.webp",
+          alt: "T-shirt PAF blanc, vu de face avec le logo noir et de dos avec le motif sabre noir",
+          placeholder: "Photo : t-shirt blanc",
+          blur: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAASABIAAD/4QCmRXhpZgAATU0AKgAAAAgAAwESAAMAAAABAAEAAAExAAIAAAAHAAAAModpAAQAAAABAAAAOgAAAABQaWNhc2EAAAAFkAAABwAAAAQwMjIwoAEAAwAAAAEAAQAAoAIABAAAAAEAAAAMoAMABAAAAAEAAAAJpCAAAgAAACEAAAB8AAAAADk3OTNjMjg1MWY3MTIyZjEwMDAwMDAwMDAwMDAwMDAwAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgACQAMAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMACQkJCQkJEAkJEBYQEBAWHhYWFhYeJh4eHh4eJi4mJiYmJiYuLi4uLi4uLjc3Nzc3N0BAQEBASEhISEhISEhISP/bAEMBCwwMEhESHxERH0szKjNLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS//dAAQAAf/aAAwDAQACEQMRAD8A9oZ5g7BRwBkcU63aV4VacbXPUCp6KAP/2Q==",
+        },
+      },
+      {
+        id: "t-shirt-violet",
+        name: "T-shirt PAF violet",
+        detail: "Logo et motif blancs",
+        price: tshirtPrice,
+        sizes: tshirtSizes,
+        image: {
+          src: "/images/boutique/t-shirt-paf-violet.webp",
+          alt: "T-shirt PAF violet, vu de face avec le logo blanc et de dos avec le motif sabre blanc",
+          placeholder: "Photo : t-shirt violet",
+          blur: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAASABIAAD/4QCmRXhpZgAATU0AKgAAAAgAAwESAAMAAAABAAEAAAExAAIAAAAHAAAAModpAAQAAAABAAAAOgAAAABQaWNhc2EAAAAFkAAABwAAAAQwMjIwoAEAAwAAAAEAAQAAoAIABAAAAAEAAAAMoAMABAAAAAEAAAAJpCAAAgAAACEAAAB8AAAAADA5NjI5MjkxMjFkMzM1MWUwMDAwMDAwMDAwMDAwMDAwAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgACQAMAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMACQkJCQkJEAkJEBYQEBAWHhYWFhYeJh4eHh4eJi4mJiYmJiYuLi4uLi4uLjc3Nzc3N0BAQEBASEhISEhISEhISP/bAEMBCwwMEhESHxERH0szKjNLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS//dAAQAAf/aAAwDAQACEQMRAD8A7q5vvFa6rfQwRKbeKFngYoSGbAIAOeW68dK3tBm1K401JdWXbMWbgrtO0EgZHritmiqbGf/Z",
+        },
+      },
+      {
+        id: "t-shirt-vert-militaire",
+        name: "T-shirt PAF vert militaire",
+        detail: "Logo et motif blancs",
+        price: tshirtPrice,
+        sizes: tshirtSizes,
+        image: {
+          src: "/images/boutique/t-shirt-paf-vert-militaire.webp",
+          alt: "T-shirt PAF vert militaire, vu de face avec le logo blanc et de dos avec le motif sabre blanc",
+          placeholder: "Photo : t-shirt vert militaire",
+          blur: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAASABIAAD/4QCmRXhpZgAATU0AKgAAAAgAAwESAAMAAAABAAEAAAExAAIAAAAHAAAAModpAAQAAAABAAAAOgAAAABQaWNhc2EAAAAFkAAABwAAAAQwMjIwoAEAAwAAAAEAAQAAoAIABAAAAAEAAAAMoAMABAAAAAEAAAAJpCAAAgAAACEAAAB8AAAAADAxYjU3YjU1Njg5NGQ3ZTEwMDAwMDAwMDAwMDAwMDAwAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgACQAMAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMACQkJCQkJEAkJEBYQEBAWHhYWFhYeJh4eHh4eJi4mJiYmJiYuLi4uLi4uLjc3Nzc3N0BAQEBASEhISEhISEhISP/bAEMBCwwMEhESHxERH0szKjNLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS//dAAQAAf/aAAwDAQACEQMRAD8A7+4vfE66newwRAwRwloWKEhmwMAHuetbehzajPpyS6ou2YluCu04BwMj1xWvRSsB/9k=",
+        },
+      },
+      {
+        id: "t-shirt-gris",
+        name: "T-shirt PAF gris",
+        detail: "Logo et motif noirs",
+        price: tshirtPrice,
+        sizes: tshirtSizes,
+        image: {
+          src: "/images/boutique/t-shirt-paf-gris.webp",
+          alt: "T-shirt PAF gris chiné, vu de face avec le logo noir et de dos avec le motif sabre noir",
+          placeholder: "Photo : t-shirt gris",
+          blur: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAASABIAAD/4QCmRXhpZgAATU0AKgAAAAgAAwESAAMAAAABAAEAAAExAAIAAAAHAAAAModpAAQAAAABAAAAOgAAAABQaWNhc2EAAAAFkAAABwAAAAQwMjIwoAEAAwAAAAEAAQAAoAIABAAAAAEAAAAMoAMABAAAAAEAAAAJpCAAAgAAACEAAAB8AAAAADk3NzkwMmFlZmM2NTk0NzQwMDAwMDAwMDAwMDAwMDAwAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgACQAMAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMACQkJCQkJEAkJEBYQEBAWHhYWFhYeJh4eHh4eJi4mJiYmJiYuLi4uLi4uLjc3Nzc3N0BAQEBASEhISEhISEhISP/bAEMBCwwMEhESHxERH0szKjNLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS//dAAQAAf/aAAwDAQACEQMRAD8A9Xln1QXU6RoDGqEodpwTgYAPrVvTZLuWzSS+XbKc5GMYq/RQB//Z",
+        },
+      },
+    ],
+  },
+  {
+    slug: "materiel-de-sport",
+    title: "Matériel de sport",
+    description:
+      "Le matériel que nous utilisons en séance, sélectionné par les coachs pour s’entraîner efficacement à la maison.",
+    cta: "Voir le matériel",
+    image: {
+      src: "/images/boutique/materiel-de-sport.webp",
+      alt: "Matériel de calisthenics Peak Athletic Force : barres parallèles, paralettes, anneaux en bois, bande de strap et serviette",
+      placeholder: "Photo : matériel de sport",
+    },
+    listTitle: "Le matériel des coachs.",
+    // TODO: add products here, same shape as the t-shirts.
+    products: [],
+  },
+];
+
+/** Lowest price in a category, or null when it has no products yet. */
+export const startingPrice = (c: ShopCategory) =>
+  c.products.length ? Math.min(...c.products.map((p) => p.price)) : null;
 
 /* ------------------------------------------------------------------ */
 /* Navigation                                                          */
@@ -180,6 +348,7 @@ export type NavItem = NavLink & {
 
 export const mainNav: NavItem[] = [
   { label: "Accueil", href: routes.hero },
+  { label: "Notre univers", href: routes.univers },
   {
     label: "Consultations",
     href: routes.consultations,
@@ -197,6 +366,15 @@ export const mainNav: NavItem[] = [
       href: routes.programme(p.slug),
     })),
     overview: { label: "Voir tous les programmes", href: routes.programmes },
+  },
+  {
+    label: "Notre boutique",
+    href: routes.boutique,
+    children: shopCategories.map((c) => ({
+      label: c.title,
+      href: routes.shopCategory(c.slug),
+    })),
+    overview: { label: "Découvrir la boutique", href: routes.boutique },
   },
   { label: "Contact", href: routes.contact },
 ];
@@ -258,12 +436,35 @@ export const values = [
 /* Founders                                                            */
 /* ------------------------------------------------------------------ */
 
-export const founders = [
+/** A bio paragraph, or a highlighted sentence shown as a pull quote. */
+export type BioBlock = string | { quote: string };
+
+export type Founder = {
+  name: string;
+  role: string;
+  /** Qualifications shown as tags under the name. */
+  titles: string[];
+  bio: BioBlock[];
+  image: ImageRef;
+};
+
+export const founders: Founder[] = [
   {
     name: "Coach Aroua",
     role: "Co-fondatrice",
-    // TODO: replace with Aroua's own words (background, specialities).
-    bio: "Coach Aroua accompagne chaque personne sur sa santé, sa mobilité et ses habitudes au quotidien, avec une attention particulière au suivi.",
+    titles: [
+      "Médecin généraliste",
+      "Nutrition & Suivi médico-sportif",
+      "Co-fondatrice de Peak Athletic Force (PAF)",
+    ],
+    bio: [
+      "Coach Aroua est médecin généraliste et co-fondatrice de Peak Athletic Force. Elle intervient dans l’accompagnement médico-sportif des clients, en mettant son expertise médicale au service d’une approche globale, individualisée et durable de la santé et de la performance physique.",
+      "Elle assure les consultations initiales, l’évaluation des besoins et l’analyse des paramètres de santé et de la composition corporelle, afin de mieux comprendre le profil de chaque client et d’orienter son accompagnement.",
+      "Elle contribue également à l’élaboration et à l’adaptation des stratégies nutritionnelles, en tenant compte des objectifs, des habitudes alimentaires, des besoins physiologiques et des éventuelles contraintes médicales de chacun.",
+      "Tout au long du parcours, elle assure un suivi régulier des indicateurs de progression, évalue les résultats et ajuste les recommandations lorsque cela est nécessaire. Son rôle est de veiller à ce que chaque client bénéficie d’un accompagnement cohérent, adapté et respectueux de sa santé.",
+      { quote: "Sa vision repose sur une conviction essentielle : la performance physique durable commence par une santé comprise, évaluée et préservée." },
+      "Au sein de Peak Athletic Force, elle contribue à faire le lien entre médecine, nutrition, santé et entraînement, afin d’offrir un accompagnement personnalisé qui place le bien-être et la progression du client au centre de chaque démarche.",
+    ],
     image: {
       src: "/images/fondateurs/coach-aroua.jpg",
       alt: "Portrait de Coach Aroua, co-fondatrice de Peak Athletic Force",
@@ -274,8 +475,17 @@ export const founders = [
   {
     name: "Coach Alioune",
     role: "Co-fondateur",
-    // TODO: replace with Alioune's own words (background, specialities).
-    bio: "Coach Alioune encadre les séances de force, de calisthenics et d’entraînement fonctionnel. Il construit des progressions claires, adaptées au niveau de chacun.",
+    titles: [
+      "Coach certifié en Calisthenics & Functional Training",
+      "Co-fondateur de Peak Athletic Force (PAF)",
+    ],
+    bio: [
+      "Coach Alioune est un professionnel de l’entraînement physique, certifié par la WSWCF Academy en calisthenics, spécialisé dans le développement de la force, la maîtrise du poids du corps et l’entraînement fonctionnel. Il assure également le développement et l’innovation technologique au sein de Peak Athletic Force.",
+      "Son approche repose sur une compréhension approfondie des sciences de l’entraînement, de la biomécanique et des principes de développement de la force. Il conçoit des programmes structurés et des progressions individualisées, adaptés au niveau, aux capacités et aux objectifs de chaque pratiquant.",
+      "À travers une méthodologie combinant rigueur, pédagogie et progression mesurable, il accompagne ses clients dans le développement de leurs capacités physiques : force, mobilité, endurance, coordination, contrôle moteur et maîtrise des mouvements avancés.",
+      { quote: "Sa philosophie repose sur un principe fondamental : chaque progression doit être construite, comprise et maîtrisée." },
+      "Au sein de Peak Athletic Force, il contribue à développer une approche moderne de l’accompagnement sportif, où la science de l’entraînement rencontre la pratique, la technologie et la performance durable.",
+    ],
     image: {
       src: "/images/fondateurs/coach-alioune.jpg",
       alt: "Portrait de Coach Alioune, co-fondateur de Peak Athletic Force",
@@ -291,13 +501,13 @@ export const founders = [
 
 /** Set `href` once the real value is known; null renders plain text. */
 export const contact = {
-  email: { label: "[adresse e-mail à confirmer]", href: null as string | null },
-  phone: { label: "[numéro de téléphone à confirmer]", href: null as string | null },
-  address: { label: "[adresse postale à confirmer]" },
+  email: { label: "peakathleticforce@gmail.com", href: "mailto:peakathleticforce@gmail.com" as string | null },
+  phone: { label: "+221 78 119 96 13", href: "tel:+221781199613" as string | null },
+  address: { label: "Fann Hock, Rue 53, Résidence Loulou, Dakar" },
 };
 
 export const socials: { label: string; handle: string; href: string | null }[] = [
-  { label: "Instagram", handle: "[@compte à confirmer]", href: null },
+  { label: "Instagram", handle: "@peak_athletic_force", href: "https://www.instagram.com/peak_athletic_force/" },
   { label: "TikTok", handle: "[à confirmer]", href: null },
   { label: "YouTube", handle: "[à confirmer]", href: null },
   { label: "LinkedIn", handle: "[à confirmer]", href: null },

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { RefusedNoticeInner } from "@/components/client-space/RefusedNotice";
 import { LoginForm } from "@/components/forms/LoginForm";
 
 export const metadata: Metadata = {
@@ -51,12 +52,17 @@ export default function LoginPage({ searchParams }: PageProps<"/connexion">) {
           <h2 className="text-[1.6rem] font-semibold tracking-[-0.015em]">Connexion</h2>
           <p className="mt-1.5 mb-8 text-sm text-in-muted">Connectez-vous avec vos identifiants de coach.</p>
           <Suspense fallback={<div className="h-72" />}>
+            <RefusedNoticeInner searchParams={searchParams} message="Ce compte n’a pas accès à PAF Insights." />
             <LoginForm searchParams={searchParams} />
           </Suspense>
           <p className="mt-10 text-xs text-in-faint">
             Vous êtes client ?{" "}
+            <Link href="/espace-client/connexion" className="font-medium text-in-muted underline-offset-4 hover:text-in-fg hover:underline">
+              Espace client
+            </Link>
+            {" · "}
             <Link href="/" className="font-medium text-in-muted underline-offset-4 hover:text-in-fg hover:underline">
-              Retour au site Peak Athletic Force
+              Retour au site
             </Link>
           </p>
         </div>

@@ -1,8 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
-import { resetDemoAction, updateProfileAction, type FormState } from "@/app/(insights)/insights/actions";
-import { Dialog } from "../Dialog";
+import { useActionState, useEffect, useRef } from "react";
+import { changePasswordAction, updateProfileAction, type FormState } from "@/app/(insights)/insights/actions";
 import { btn, Field, inputCls } from "../ui";
 import { useToast } from "../Toaster";
 
@@ -38,35 +37,26 @@ export function ProfileForm({ name, title }: { name: string; title: string }) {
   );
 }
 
-export function ResetDemo() {
-  const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState<FormState>(async () => {
-    const result = await resetDemoAction();
-    if (result.ok) setOpen(false);
+export function PasswordForm() {
+  const [state, action, pending] = useActionState(async (prev: FormState, fd: FormData) => {
+    const result = await changePasswordAction(prev, fd);
     return result;
   }, {});
   useResultToast(state);
-
+  const e = state.errors ?? {};
   return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} className={btn("secondary")}>
-        Réinitialiser les données
-      </button>
-      <Dialog
-        open={open}
-        onClose={() => !pending && setOpen(false)}
-        title="Réinitialiser les données de démonstration ?"
-        description="Les clients, séances, consultations et notifications reviennent à leur état initial. Les modifications faites depuis seront perdues."
-      >
-        <form action={action} className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button type="button" onClick={() => setOpen(false)} disabled={pending} className={btn("secondary")}>
-            Annuler
-          </button>
-          <button type="submit" disabled={pending} className={btn("danger")}>
-            {pending ? "Réinitialisation…" : "Réinitialiser"}
-          </button>
-        </form>
-      </Dialog>
-    </>
+    <form action={action} noValidate className="grid gap-5 sm:grid-cols-2" key={state.ok ? "done" : "form"}>
+      <Field label="Nouveau mot de passe" htmlFor="pw-new" error={e.password} hint="8 caractères minimum.">
+        <input id="pw-new" name="password" type="password" autoComplete="new-password" className={inputCls} aria-invalid={!!e.password || undefined} />
+      </Field>
+      <Field label="Confirmer" htmlFor="pw-confirm" error={e.confirm}>
+        <input id="pw-confirm" name="confirm" type="password" autoComplete="new-password" className={inputCls} aria-invalid={!!e.confirm || undefined} />
+      </Field>
+      <div className="sm:col-span-2">
+        <button type="submit" disabled={pending} className={btn("secondary")}>
+          {pending ? "Enregistrement…" : "Changer le mot de passe"}
+        </button>
+      </div>
+    </form>
   );
 }

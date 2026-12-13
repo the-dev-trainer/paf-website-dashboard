@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { signOut } from "@/app/(insights)/connexion/actions";
-import { ProfileForm, ResetDemo } from "@/components/insights/settings/SettingsForms";
+import { PasswordForm, ProfileForm } from "@/components/insights/settings/SettingsForms";
 import { ThemePicker } from "@/components/insights/settings/ThemePicker";
 import { IconLogout } from "@/components/insights/icons";
 import { Avatar, btn, PageHeader, Panel, Pill, Skeleton } from "@/components/insights/ui";
@@ -53,27 +53,17 @@ async function AccountSettings() {
           <div className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <dt className="text-in-muted">Authentification</dt>
             <dd className="flex items-center gap-2">
-              <Pill tone="warn">Mode développement local</Pill>
+              <Pill tone="ok">Supabase</Pill>
             </dd>
           </div>
           <div className="px-5 py-4">
-            <p className="text-sm text-in-muted">
-              Le mot de passe est défini dans le fichier <code className="rounded bg-in-subtle px-1.5 py-0.5 text-xs">.env.local</code> du
-              serveur. La gestion du compte (changement de mot de passe, réinitialisation par e-mail, ajout de coachs) arrivera avec
-              Supabase Auth.
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-medium">Données de démonstration</p>
-              <p className="text-in-muted">Remet les clients et l’historique à leur état initial.</p>
-            </div>
-            <ResetDemo />
+            <p className="mb-4 font-medium">Mot de passe</p>
+            <PasswordForm />
           </div>
           <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-medium">Session</p>
-              <p className="text-in-muted">La session expire automatiquement après 8 heures.</p>
+              <p className="text-in-muted">Vous restez connecté sur cet appareil jusqu’à la déconnexion.</p>
             </div>
             <form action={signOut}>
               <button type="submit" className={btn("secondary")}>

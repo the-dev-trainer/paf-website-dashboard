@@ -29,7 +29,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       ...notificationMessage(n, n.clientName),
       when: formatRelative(n.createdAt),
       unread: !n.readAt,
-      tone: n.kind === "pack_warning" ? "warn" : n.kind === "pack_urgent" ? "urgent" : "done",
+      tone: n.kind === "pack_warning" || n.kind === "booking_cancelled" ? "warn" : n.kind === "pack_urgent" ? "urgent" : "done",
     }));
 
   return (

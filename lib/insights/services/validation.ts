@@ -66,7 +66,12 @@ export type ConsultationInput = {
   notes: string;
 };
 
-export const CONSULTATION_TYPES = ["Consultation générale", "Consultation nutritionnelle", "Bilan de suivi"] as const;
+export const CONSULTATION_TYPES = [
+  "Consultation générale",
+  "Consultation nutritionnelle",
+  "Consultation diastasis",
+  "Bilan de suivi",
+] as const;
 
 export function parseConsultationForm(
   fd: FormData,

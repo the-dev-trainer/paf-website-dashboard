@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { consultations, heroSlides, routes } from "@/lib/site";
+import { consultations, formatPrice, heroSlides, routes } from "@/lib/site";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { ImageSlot } from "@/components/ui/ImageSlot";
 import { Arrow } from "@/components/ui/Button";
@@ -62,15 +62,21 @@ export function ConsultationsSection() {
 
             <ul className="grid gap-3 sm:grid-cols-2">
               {consultations.map((c, i) => (
-                <li key={c.slug} data-reveal style={stagger(i + 1, 120)}>
+                <li
+                  key={c.slug}
+                  data-reveal
+                  style={stagger(i + 1, 120)}
+                  className="sm:last:odd:col-span-2"
+                >
                   <Link
                     href={routes.consultation(c.slug)}
                     className="lift group flex h-full flex-col rounded-xl bg-ink p-6 text-white"
                   >
                     <h3 className="text-xl font-bold tracking-tight">{c.title}</h3>
+                    {c.price && <p className="mt-1 text-sm font-semibold text-purple">{formatPrice(c.price)}</p>}
                     <p className="mt-2.5 flex-1 text-sm leading-relaxed text-fog">{c.description}</p>
                     <span className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-purple">
-                      En savoir plus
+                      {c.price ? "Réserver" : "En savoir plus"}
                       <Arrow />
                     </span>
                   </Link>

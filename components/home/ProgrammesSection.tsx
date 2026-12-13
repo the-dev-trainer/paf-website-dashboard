@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { programmes, routes } from "@/lib/site";
+import { PROGRAMME_PRICE, formatPrice, programmes, routes } from "@/lib/site";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { ImageSlot } from "@/components/ui/ImageSlot";
 import { Arrow } from "@/components/ui/Button";
@@ -12,7 +12,7 @@ export function ProgrammesSection() {
           id="programmes-title"
           label="Cours en ligne"
           tone="dark"
-          title="Quatre programmes, à suivre de chez vous."
+          title="Cinq programmes, à suivre de chez vous."
           intro={
             <p>
               Chaque programme vise un objectif précis, avec des séances planifiées semaine après
@@ -21,7 +21,7 @@ export function ProgrammesSection() {
           }
         />
 
-        <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:mt-14 xl:grid-cols-4">
+        <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:mt-14 xl:grid-cols-5">
           {programmes.map((p, i) => (
             <li
               key={p.slug}
@@ -36,7 +36,7 @@ export function ProgrammesSection() {
                   <div className="absolute inset-0 transition-transform duration-1000 ease-out-soft group-hover:scale-110">
                     <ImageSlot
                       image={p.image}
-                      sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
+                      sizes="(min-width: 1280px) 20vw, (min-width: 640px) 50vw, 100vw"
                       focus={p.image.focus}
                       className="grayscale-[35%] transition-[filter] duration-700 group-hover:grayscale-0"
                     />
@@ -47,9 +47,10 @@ export function ProgrammesSection() {
                   </h3>
                 </div>
                 <div className="flex flex-1 flex-col px-5 pt-2 pb-5">
-                  <p className="flex-1 text-sm leading-relaxed text-fog">{p.description}</p>
+                  <p className="text-sm font-semibold text-purple">{formatPrice(PROGRAMME_PRICE)}</p>
+                  <p className="mt-2 flex-1 text-sm leading-relaxed text-fog">{p.description}</p>
                   <span className="mt-5 inline-flex items-center justify-between gap-3 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold transition-colors duration-500 group-hover:border-purple group-hover:bg-purple group-hover:text-ink">
-                    Découvrir le programme
+                    Découvrir
                     <Arrow />
                   </span>
                 </div>

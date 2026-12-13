@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import {
   saveConsultationAction,
+  setConsultationPaidAction,
   setConsultationStatusAction,
   type FormState,
 } from "@/app/(insights)/insights/actions";
-import type { ConsultationStatus } from "@/lib/insights/types";
+import type { ConsultationStatus, PaymentMethod, PaymentStatus } from "@/lib/insights/types";
+import { paymentLabel } from "@/lib/payment";
 import { Dialog } from "../Dialog";
 import { IconCalendar, IconCheck, IconClose, IconEdit, IconPlus, IconUndo } from "../icons";
 import { btn, EmptyState, Field, inputCls, Pill } from "../ui";
@@ -27,6 +29,9 @@ export type ConsultationRow = {
   professionalName: string;
   status: ConsultationStatus;
   notes: string;
+  paymentStatus: PaymentStatus;
+  paymentMethod: PaymentMethod | null;
+  paymentReference: string | null;
 };
 
 const TABS = [
@@ -36,6 +41,12 @@ const TABS = [
   { key: "all", label: "Toutes" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
+
+const PAYMENT: Record<Exclude<PaymentStatus, "none">, { label: string; tone: "ok" | "warn" | "urgent" }> = {
+  pending: { label: "Paiement en attente", tone: "urgent" },
+  submitted: { label: "Paiement à vérifier", tone: "warn" },
+  paid: { label: "Payé", tone: "ok" },
+};
 
 const STATUS: Record<ConsultationStatus, { label: string; tone: "ok" | "neutral" | "done" }> = {
   scheduled: { label: "Planifiée", tone: "done" },
@@ -93,6 +104,18 @@ export function ConsultationsBoard({
     startTransition(async () => {
       const res = await setConsultationStatusAction(r.id, status);
       if (res.ok) toast({ tone: "success", title: message, body: `${r.clientName}, ${r.dateLabel}` });
+      else toast({ tone: "error", title: "Action impossible", body: res.message });
+    });
+
+  const setPaid = (r: ConsultationRow, paid: boolean) =>
+    startTransition(async () => {
+      const res = await setConsultationPaidAction(r.id, paid);
+      if (res.ok)
+        toast({
+          tone: "success",
+          title: paid ? "Paiement confirmé" : "Paiement remis en attente",
+          body: paid ? `${r.clientName} voit maintenant « Paiement réussi ».` : `${r.clientName}, ${r.dateLabel}`,
+        });
       else toast({ tone: "error", title: "Action impossible", body: res.message });
     });
 
@@ -155,10 +178,37 @@ export function ConsultationsBoard({
                       {r.type} · {r.professionalName}
                       {r.notes && <span className="text-in-faint"> · {r.notes}</span>}
                     </p>
+                    {r.paymentStatus !== "none" && r.paymentMethod && (
+                      <p className="mt-0.5 text-xs text-in-muted">
+                        {paymentLabel(r.paymentMethod)}
+                        {r.paymentReference ? (
+                          <>
+                            {" "}· réf. <span className="font-medium text-in-fg select-all">{r.paymentReference}</span>
+                          </>
+                        ) : (
+                          " · référence pas encore envoyée"
+                        )}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                  {r.paymentStatus !== "none" && r.status !== "cancelled" && (
+                    <Pill tone={PAYMENT[r.paymentStatus].tone}>{PAYMENT[r.paymentStatus].label}</Pill>
+                  )}
                   <Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill>
+                  {(r.paymentStatus === "pending" || r.paymentStatus === "submitted") && r.status !== "cancelled" && (
+                    <button type="button" disabled={busy} onClick={() => setPaid(r, true)} className={btn("primary", "sm")}>
+                      <IconCheck className="h-4 w-4" />
+                      Paiement reçu
+                    </button>
+                  )}
+                  {r.paymentStatus === "paid" && (
+                    <button type="button" disabled={busy} onClick={() => setPaid(r, false)} className={btn("ghost", "sm")}>
+                      <IconUndo className="h-4 w-4" />
+                      Annuler le paiement
+                    </button>
+                  )}
                   {r.status === "scheduled" && (
                     <>
                       <button type="button" disabled={busy} onClick={() => setStatus(r, "completed", "Consultation effectuée")} className={btn("ghost", "sm")}>

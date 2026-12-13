@@ -28,6 +28,9 @@ const ACTIVITY_ICON: Record<ActivityType, React.ReactNode> = {
   pack_updated: <IconActivity className="h-4 w-4" />,
   consultation_created: <IconCalendar className="h-4 w-4" />,
   consultation_updated: <IconCalendar className="h-4 w-4" />,
+  booking_created: <IconCalendar className="h-4 w-4" />,
+  booking_cancelled: <IconCalendar className="h-4 w-4" />,
+  client_access_updated: <IconClients className="h-4 w-4" />,
 };
 
 async function Overview() {

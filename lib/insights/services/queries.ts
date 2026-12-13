@@ -2,6 +2,7 @@ import "server-only";
 import { repo } from "../data";
 import { todayISO } from "../domain/dates";
 import { isExpired, packProgress, type PackProgress } from "../domain/packs";
+import { byDateTime, cancellationAllowance, isUpcoming } from "../domain/bookings";
 import type { ActivityEntry, Client, ClientPack, Coach, Consultation, Notification, TrainingSession } from "../types";
 
 export type ClientSummary = {
@@ -96,7 +97,53 @@ export async function getClientDetail(id: string) {
     .filter((p) => p.status === "archived")
     .sort((a, b) => b.startDate.localeCompare(a.startDate))
     .map((p) => ({ pack: p, progress: packProgress(p, sessions) }));
-  return { ...summary, coaches, history, activity, recordedToday, archivedPacks };
+  const bookings = summary.pack ? await repo.bookings.list({ packId: summary.pack.id }) : [];
+  const upcomingBookings = bookings.filter((b) => isUpcoming(b, today)).sort(byDateTime);
+  const cancellations = summary.pack ? cancellationAllowance(bookings, summary.pack.id) : null;
+  const access = { hasAccount: !!client.userId, active: !!client.userId && client.portalActive };
+  return {
+    ...summary,
+    coaches,
+    history,
+    activity,
+    recordedToday,
+    archivedPacks,
+    upcomingBookings,
+    cancellations,
+    access,
+  };
+}
+
+/** Everything the client space shows, for the signed-in client only. */
+export async function getClientSpace(clientId: string) {
+  const client = await repo.clients.get(clientId);
+  if (!client) return null;
+  const [coach, packs, sessions] = await Promise.all([
+    repo.coaches.get(client.coachId),
+    repo.packs.listByClient(clientId),
+    repo.sessions.list({ clientId }),
+  ]);
+  const today = todayISO();
+  const pack = packs.find((p) => p.status === "active") ?? null;
+  const bookings = pack ? await repo.bookings.list({ packId: pack.id }) : [];
+  const done = sessions
+    .filter((s) => s.status === "completed" && s.packId === pack?.id)
+    .sort((a, b) => b.performedOn.localeCompare(a.performedOn));
+  return {
+    client,
+    coach: coach ? { name: coach.name, avatar: coach.avatar } : null,
+    pack,
+    progress: pack ? packProgress(pack, sessions) : null,
+    expired: pack ? isExpired(pack, today) : false,
+    sessions: done.map((s) => ({ id: s.id, performedOn: s.performedOn })),
+    upcoming: bookings.filter((b) => isUpcoming(b, today)).sort(byDateTime),
+    cancelled: bookings
+      .filter((b) => b.status === "cancelled")
+      .sort((a, b) => byDateTime(b, a))
+      .map((b) => ({ id: b.id, date: b.date, time: b.time, by: b.cancelledBy })),
+    cancellations: pack ? cancellationAllowance(bookings, pack.id) : null,
+    packsDone: packs.filter((p) => p.status === "archived").length,
+  };
 }
 
 export type NotificationView = Notification & { clientName: string };

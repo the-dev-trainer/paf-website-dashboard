@@ -2,11 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { mainNav, routes, type NavItem } from "@/lib/site";
 import { Logo } from "@/components/ui/Logo";
+import { CartButton } from "@/components/boutique/CartButton";
 
 const HOVER_CLOSE_DELAY = 160;
+const LOGIN_MENU = "Se connecter";
+
+const LOGIN_LINKS = [
+  { href: routes.login, label: "Espace coach", text: "Suivi des clients et des séances" },
+  { href: routes.clientLogin, label: "Espace client", text: "Ma progression et mes séances" },
+];
 
 export function Navbar() {
   const pathname = usePathname();
@@ -52,7 +59,7 @@ export function Navbar() {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
-    const mq = window.matchMedia("(min-width: 1024px)");
+    const mq = window.matchMedia("(min-width: 1280px)");
     const onMq = () => mq.matches && setMobileOpen(false);
     document.addEventListener("keydown", onKey);
     mq.addEventListener("change", onMq);
@@ -110,35 +117,39 @@ export function Navbar() {
         </Link>
 
         {/* Desktop */}
-        <ul className="hidden items-center gap-1 lg:flex">
+        <ul className="hidden items-center gap-0.5 xl:flex xl:gap-1">
           {mainNav.map((item) =>
             item.children ? (
-              <DesktopDropdown
-                key={item.label}
-                item={item}
-                open={openMenu === item.label}
-                onToggle={() => setOpenMenu((cur) => (cur === item.label ? null : item.label))}
-                onHoverIn={() => openNow(item.label)}
-                onHoverOut={closeSoon}
-                onClose={() => setOpenMenu(null)}
-              />
+              <Fragment key={item.label}>
+                <DesktopDropdown
+                  item={item}
+                  open={openMenu === item.label}
+                  onToggle={() => setOpenMenu((cur) => (cur === item.label ? null : item.label))}
+                  onHoverIn={() => openNow(item.label)}
+                  onHoverOut={closeSoon}
+                  onClose={() => setOpenMenu(null)}
+                />
+                {item.href === routes.boutique && (
+                  <li>
+                    <CartButton onOpen={() => setOpenMenu(null)} />
+                  </li>
+                )}
+              </Fragment>
             ) : (
               <li key={item.label} className={item.href === routes.contact ? "flex items-center" : undefined}>
                 {item.href === routes.contact && (
-                  <Link
-                    href={routes.login}
-                    className="ml-3 inline-flex h-10 items-center gap-2 rounded-full border border-white/25 px-4 text-sm font-medium text-white transition-colors duration-300 hover:border-purple hover:text-purple"
-                  >
-                    <UserIcon />
-                    Se connecter
-                  </Link>
+                  <LoginDropdown
+                    open={openMenu === LOGIN_MENU}
+                    onToggle={() => setOpenMenu((cur) => (cur === LOGIN_MENU ? null : LOGIN_MENU))}
+                    onClose={() => setOpenMenu(null)}
+                  />
                 )}
                 <Link
                   href={item.href}
                   className={
                     item.href === routes.contact
-                      ? "ml-2 inline-flex h-10 items-center rounded-full bg-purple px-5 text-sm font-semibold text-ink transition-colors duration-300 hover:bg-white"
-                      : "relative inline-flex h-10 items-center px-4 text-sm font-medium text-white/80 transition-colors duration-300 hover:text-white"
+                      ? "ml-2 inline-flex h-10 items-center rounded-full bg-purple px-5 text-sm whitespace-nowrap font-semibold text-ink transition-colors duration-300 hover:bg-white"
+                      : "relative inline-flex h-10 items-center px-2.5 text-sm font-medium whitespace-nowrap text-white/80 xl:px-4 transition-colors duration-300 hover:text-white"
                   }
                 >
                   {item.label}
@@ -148,28 +159,31 @@ export function Navbar() {
           )}
         </ul>
 
-        {/* Mobile toggle */}
-        <button
-          type="button"
-          className="relative -mr-2 flex h-11 w-11 items-center justify-center text-white lg:hidden"
-          aria-expanded={mobileOpen}
-          aria-controls="mobile-menu"
-          aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
-          onClick={() => setMobileOpen((v) => !v)}
-        >
-          <span className="relative block h-3 w-6">
-            <span
-              className={`absolute left-0 h-px w-6 bg-current transition-all duration-500 ease-out-soft ${
-                mobileOpen ? "top-1.5 rotate-45" : "top-0"
-              }`}
-            />
-            <span
-              className={`absolute left-0 h-px bg-current transition-all duration-500 ease-out-soft ${
-                mobileOpen ? "top-1.5 w-6 -rotate-45" : "top-3 w-4"
-              }`}
-            />
-          </span>
-        </button>
+        {/* Mobile cart + toggle */}
+        <div className="flex items-center gap-1 xl:hidden">
+          <CartButton onOpen={() => setMobileOpen(false)} className="h-11 w-11" />
+          <button
+            type="button"
+            className="relative -mr-2 flex h-11 w-11 items-center justify-center text-white"
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-menu"
+            aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
+            onClick={() => setMobileOpen((v) => !v)}
+          >
+            <span className="relative block h-3 w-6">
+              <span
+                className={`absolute left-0 h-px w-6 bg-current transition-all duration-500 ease-out-soft ${
+                  mobileOpen ? "top-1.5 rotate-45" : "top-0"
+                }`}
+              />
+              <span
+                className={`absolute left-0 h-px bg-current transition-all duration-500 ease-out-soft ${
+                  mobileOpen ? "top-1.5 w-6 -rotate-45" : "top-3 w-4"
+                }`}
+              />
+            </span>
+          </button>
+        </div>
       </nav>
 
       <MobileMenu open={mobileOpen} compact={scrolled} onNavigate={() => setMobileOpen(false)} />
@@ -210,7 +224,7 @@ function DesktopDropdown({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={onToggle}
-        className={`inline-flex h-10 items-center gap-2 px-4 text-sm font-medium transition-colors duration-300 ${
+        className={`inline-flex h-10 items-center gap-2 px-2.5 text-sm font-medium whitespace-nowrap transition-colors xl:px-4 duration-300 ${
           open ? "text-white" : "text-white/80 hover:text-white"
         }`}
       >
@@ -257,6 +271,58 @@ function DesktopDropdown({
 
 /* ------------------------------------------------------------------ */
 
+/** "Se connecter" opens a small menu: coach space or client space. */
+function LoginDropdown({ open, onToggle, onClose }: { open: boolean; onToggle: () => void; onClose: () => void }) {
+  const panelId = useId();
+  return (
+    <div
+      className="relative ml-2 xl:ml-3"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onClose();
+      }}
+    >
+      <button
+        type="button"
+        data-menu-trigger={LOGIN_MENU}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+        className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors duration-300 ${
+          open ? "border-purple text-purple" : "border-white/25 text-white hover:border-purple hover:text-purple"
+        }`}
+      >
+        <UserIcon />
+        Se connecter
+        <Chevron open={open} />
+      </button>
+
+      <div
+        id={panelId}
+        className={`absolute top-full right-0 w-72 pt-3 transition-all duration-400 ease-out-soft ${
+          open ? "visible translate-y-0 opacity-100" : "invisible -translate-y-1 opacity-0"
+        }`}
+      >
+        <ul className="rounded-xl border border-white/10 bg-night p-2 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.7)]">
+          {LOGIN_LINKS.map((l) => (
+            <li key={l.href}>
+              <Link
+                href={l.href}
+                onClick={onClose}
+                className="block rounded-lg px-4 py-3 transition-colors duration-300 hover:bg-white/6"
+              >
+                <span className="block text-sm font-semibold text-white">{l.label}</span>
+                <span className="mt-0.5 block text-xs text-white/55">{l.text}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
 function MobileMenu({ open, compact, onNavigate }: { open: boolean; compact: boolean; onNavigate: () => void }) {
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -270,7 +336,7 @@ function MobileMenu({ open, compact, onNavigate }: { open: boolean; compact: boo
   return (
     <div
       id="mobile-menu"
-      className={`absolute inset-x-0 top-full overflow-y-auto overscroll-contain bg-ink transition-all duration-500 ease-out-soft lg:hidden ${
+      className={`absolute inset-x-0 top-full overflow-y-auto overscroll-contain bg-ink transition-all duration-500 ease-out-soft xl:hidden ${
         compact ? "h-[calc(100dvh-4rem)]" : "h-[calc(100dvh-5rem)]"
       } ${
         open ? "visible opacity-100" : "invisible -translate-y-2 opacity-0"
@@ -345,14 +411,20 @@ function MobileMenu({ open, compact, onNavigate }: { open: boolean; compact: boo
         })}
       </ul>
       <div className="px-5 pb-16 sm:px-8">
-        <Link
-          href={routes.login}
-          onClick={onNavigate}
-          className="flex items-center justify-center gap-2 rounded-full border border-white/25 py-3.5 text-base font-medium text-white transition-colors hover:border-purple hover:text-purple"
-        >
-          <UserIcon />
-          Se connecter · espace coach
-        </Link>
+        <p className="mb-3 text-sm font-medium text-white/50">Se connecter</p>
+        <div className="grid grid-cols-2 gap-3">
+          {LOGIN_LINKS.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              onClick={onNavigate}
+              className="flex items-center justify-center gap-2 rounded-full border border-white/25 py-3.5 text-base font-medium text-white transition-colors hover:border-purple hover:text-purple"
+            >
+              <UserIcon />
+              {l.label}
+            </Link>
+          ))}
+        </div>
       </div>
     </div>
   );

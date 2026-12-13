@@ -1,27 +1,59 @@
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, sessionSecret, verifyToken } from "@/lib/insights/auth/token";
+
+const COACH_LOGIN = "/connexion";
+const CLIENT_LOGIN = "/espace-client/connexion";
 
 /**
- * Optimistic route protection for PAF Insights.
- * Real authorization happens again in every page and Server Action
- * (lib/insights/auth/dal.ts); this only avoids rendering for visitors
- * who are obviously not signed in.
+ * Refreshes the Supabase session cookie on every protected request, then
+ * routes visitors optimistically. Real authorization happens again in every
+ * page and Server Action (lib/insights/auth/dal.ts).
  */
 export async function proxy(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
-  const session = await verifyToken(request.cookies.get(SESSION_COOKIE)?.value, sessionSecret());
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return NextResponse.next(); // pages show the configuration error
 
-  if (pathname.startsWith("/insights") && !session) {
-    const url = new URL("/connexion", request.url);
-    url.searchParams.set("next", pathname + search);
-    return NextResponse.redirect(url);
+  let response = NextResponse.next({ request });
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll(toSet) {
+        for (const { name, value } of toSet) request.cookies.set(name, value);
+        response = NextResponse.next({ request });
+        for (const { name, value, options } of toSet) response.cookies.set(name, value, options);
+      },
+    },
+  });
+
+  // Verifies the token and refreshes it when needed. Do not put code between
+  // createServerClient and this call.
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  const role = (claims?.app_metadata as { role?: string } | undefined)?.role;
+  const { pathname, search } = request.nextUrl;
+
+  const go = (path: string, params?: Record<string, string>) => {
+    const target = request.nextUrl.clone();
+    target.pathname = path;
+    target.search = "";
+    for (const [k, v] of Object.entries(params ?? {})) target.searchParams.set(k, v);
+    const redirect = NextResponse.redirect(target);
+    // Keep any refreshed session cookie.
+    for (const c of response.cookies.getAll()) redirect.cookies.set(c);
+    return redirect;
+  };
+
+  if (pathname.startsWith("/espace-client")) {
+    if (pathname === CLIENT_LOGIN) return role === "client" ? go("/espace-client") : response;
+    return claims ? response : go(CLIENT_LOGIN);
   }
-  if (pathname === "/connexion" && session) {
-    return NextResponse.redirect(new URL("/insights", request.url));
-  }
-  return NextResponse.next();
+
+  if (pathname.startsWith("/insights") && !claims) return go(COACH_LOGIN, { next: pathname + search });
+  if (pathname === COACH_LOGIN && role === "coach") return go("/insights");
+  return response;
 }
 
 export const config = {
-  matcher: ["/insights/:path*", "/connexion"],
+  matcher: ["/insights/:path*", "/connexion", "/espace-client", "/espace-client/:path*"],
 };

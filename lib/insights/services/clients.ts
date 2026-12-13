@@ -4,6 +4,7 @@ import { todayISO } from "../domain/dates";
 import { packLabel, packProgress } from "../domain/packs";
 import type { Coach } from "../types";
 import { ServiceError } from "./errors";
+import { syncClientLoginEmail } from "./client-access";
 import { clientName, notifyThresholdCrossing } from "./notifications";
 import type { ClientInput } from "./validation";
 
@@ -12,7 +13,7 @@ const stamp = () => new Date().toISOString();
 export async function createClient(actor: Coach, input: ClientInput) {
   return repo.transaction(async (tx) => {
     const all = await tx.clients.list();
-    if (all.some((c) => c.email === input.email)) throw new ServiceError("Un client utilise déjà cette adresse e-mail.");
+    if (all.some((c) => c.email.toLowerCase() === input.email)) throw new ServiceError("Un client utilise déjà cette adresse e-mail.");
 
     const client = await tx.clients.create({
       firstName: input.firstName,
@@ -22,6 +23,8 @@ export async function createClient(actor: Coach, input: ClientInput) {
       coachId: input.coachId,
       status: input.status,
       notes: input.notes,
+      userId: null,
+      portalActive: false,
       createdAt: stamp(),
       updatedAt: stamp(),
     });
@@ -50,8 +53,10 @@ export async function updateClient(actor: Coach, clientId: string, input: Client
     const client = await tx.clients.get(clientId);
     if (!client) throw new ServiceError("Client introuvable.");
     const all = await tx.clients.list();
-    if (all.some((c) => c.id !== clientId && c.email === input.email))
+    if (all.some((c) => c.id !== clientId && c.email.toLowerCase() === input.email))
       throw new ServiceError("Un autre client utilise déjà cette adresse e-mail.");
+    // The client space login follows the e-mail on the record.
+    await syncClientLoginEmail(client, input.email);
 
     await tx.clients.update(clientId, {
       firstName: input.firstName,

@@ -11,6 +11,8 @@ export type ID = string;
 
 export type Coach = {
   id: ID;
+  /** Supabase Auth user of the coach, linked on first sign in. */
+  userId: ID | null;
   name: string;
   /** Short title shown under the name, e.g. "Co-fondateur". */
   title: string;
@@ -30,6 +32,10 @@ export type Client = {
   coachId: ID;
   status: ClientStatus;
   notes: string;
+  /** Supabase Auth account created by a coach for the client space. */
+  userId: ID | null;
+  /** The client can sign in only while this is true. */
+  portalActive: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -66,7 +72,30 @@ export type TrainingSession = {
   requestId: string;
 };
 
+export type BookingStatus = "scheduled" | "cancelled";
+
+/** A training session planned in advance, which the client can see and cancel. */
+export type Booking = {
+  id: ID;
+  clientId: ID;
+  packId: ID;
+  coachId: ID;
+  date: string;
+  /** `HH:MM` */
+  time: string;
+  status: BookingStatus;
+  cancelledAt: string | null;
+  /** Only cancellations made by the client count towards their limit. */
+  cancelledBy: "client" | "coach" | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type ConsultationStatus = "scheduled" | "completed" | "cancelled";
+
+/** Online payment: see supabase/migrations/20261213160000_consultation_payment.sql. */
+export type PaymentStatus = "none" | "pending" | "submitted" | "paid";
+export type PaymentMethod = "wave" | "orange_money";
 
 export type Consultation = {
   id: ID;
@@ -78,11 +107,17 @@ export type Consultation = {
   professionalId: ID;
   status: ConsultationStatus;
   notes: string;
+  paymentStatus: PaymentStatus;
+  paymentMethod: PaymentMethod | null;
+  paymentReference: string | null;
+  paidAt: string | null;
+  /** Secret of the client's booking link (online bookings only). */
+  accessToken: string | null;
   createdAt: string;
   updatedAt: string;
 };
 
-export type NotificationKind = "pack_warning" | "pack_urgent" | "pack_completed";
+export type NotificationKind = "pack_warning" | "pack_urgent" | "pack_completed" | "booking_cancelled";
 
 export type Notification = {
   id: ID;
@@ -91,7 +126,7 @@ export type Notification = {
   packId: ID;
   remaining: number;
   total: number;
-  /** `${packId}:${remaining}`: one notification per pack and threshold. */
+  /** `${packId}:${remaining}` (one per pack and threshold) or `cancel:${bookingId}`. */
   dedupeKey: string;
   createdAt: string;
   readAt: string | null;
@@ -105,7 +140,10 @@ export type ActivityType =
   | "pack_created"
   | "pack_updated"
   | "consultation_created"
-  | "consultation_updated";
+  | "consultation_updated"
+  | "booking_created"
+  | "booking_cancelled"
+  | "client_access_updated";
 
 export type ActivityEntry = {
   id: ID;

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { renewPackAction } from "@/app/(insights)/insights/actions";
+import { ClientAccess } from "@/components/insights/clients/ClientAccess";
+import { PlannedSessions } from "@/components/insights/clients/PlannedSessions";
 import { RenewPack } from "@/components/insights/clients/RenewPack";
 import { SessionHistory } from "@/components/insights/clients/SessionHistory";
 import { SessionRecorder } from "@/components/insights/clients/SessionRecorder";
@@ -31,7 +33,21 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const detail = await getClientDetail(id);
   if (!detail) notFound();
-  const { client, coach, pack, progress, expired, history, activity, recordedToday, archivedPacks, lastSessionOn } = detail;
+  const {
+    client,
+    coach,
+    pack,
+    progress,
+    expired,
+    history,
+    activity,
+    recordedToday,
+    archivedPacks,
+    lastSessionOn,
+    upcomingBookings,
+    cancellations,
+    access,
+  } = detail;
   const name = fullName(client);
   const today = todayISO();
   const renew = renewPackAction.bind(null, client.id);
@@ -156,6 +172,16 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
             </Panel>
           )}
 
+          {pack && (
+            <PlannedSessions
+              clientId={client.id}
+              bookings={upcomingBookings.map((b) => ({ id: b.id, date: b.date, time: b.time }))}
+              cancellations={cancellations}
+              canSchedule={!!progress && upcomingBookings.length < progress.remaining}
+              today={today}
+            />
+          )}
+
           <Panel
             title="Historique des séances"
             action={(() => {
@@ -190,6 +216,14 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
         </div>
 
         <aside className="space-y-6">
+          <ClientAccess
+            clientId={client.id}
+            email={client.email}
+            hasAccount={access.hasAccount}
+            portalActive={access.active}
+            clientActive={client.status === "active"}
+          />
+
           <Panel title="Coordonnées">
             <dl className="divide-y divide-in-border text-sm">
               <div className="flex items-center gap-3 px-5 py-3">

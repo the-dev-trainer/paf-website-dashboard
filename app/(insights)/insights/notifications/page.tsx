@@ -20,6 +20,7 @@ const DOT: Record<NotificationKind, string> = {
   pack_warning: "bg-in-warn",
   pack_urgent: "bg-in-urgent",
   pack_completed: "bg-in-done",
+  booking_cancelled: "bg-in-accent",
 };
 
 export default function NotificationsPage({ searchParams }: PageProps<"/insights/notifications">) {

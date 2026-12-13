@@ -46,6 +46,9 @@ async function Board() {
         professionalName: c.professional?.name ?? "Non assigné",
         status: c.status,
         notes: c.notes,
+        paymentStatus: c.paymentStatus ?? "none",
+        paymentMethod: c.paymentMethod ?? null,
+        paymentReference: c.paymentReference ?? null,
       }))}
     />
   );

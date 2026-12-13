@@ -28,7 +28,16 @@ export async function saveConsultation(actor: Coach, id: string | null, input: C
       });
       return id;
     }
-    const created = await tx.consultations.create({ ...input, createdAt: stamp(), updatedAt: stamp() });
+    const created = await tx.consultations.create({
+      ...input,
+      paymentStatus: "none",
+      paymentMethod: null,
+      paymentReference: null,
+      paidAt: null,
+      accessToken: null,
+      createdAt: stamp(),
+      updatedAt: stamp(),
+    });
     await tx.activity.create({
       type: "consultation_created",
       clientId: input.clientId,
@@ -37,6 +46,29 @@ export async function saveConsultation(actor: Coach, id: string | null, input: C
       createdAt: stamp(),
     });
     return created.id;
+  });
+}
+
+/** A coach confirms (or undoes) the payment of an online booking. */
+export async function setConsultationPaid(actor: Coach, id: string, paid: boolean) {
+  return repo.transaction(async (tx) => {
+    const c = await tx.consultations.get(id);
+    if (!c) throw new ServiceError("Consultation introuvable.");
+    if (c.paymentStatus === "none") throw new ServiceError("Cette consultation n’a pas de paiement en ligne.");
+    if (paid === (c.paymentStatus === "paid")) return;
+    await tx.consultations.update(id, {
+      paymentStatus: paid ? "paid" : c.paymentReference ? "submitted" : "pending",
+      paidAt: paid ? stamp() : null,
+    });
+    await tx.activity.create({
+      type: "consultation_updated",
+      clientId: c.clientId,
+      coachId: actor.id,
+      message: paid
+        ? `Paiement reçu pour la consultation de ${c.clientName} du ${formatDate(c.date)}.`
+        : `Paiement de ${c.clientName} (${formatDate(c.date)}) remis en attente.`,
+      createdAt: stamp(),
+    });
   });
 }
 

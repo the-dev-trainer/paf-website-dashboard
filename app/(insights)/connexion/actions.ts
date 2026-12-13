@@ -1,11 +1,9 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { authProvider } from "@/lib/insights/auth/provider";
-import { clearFailures, isRateLimited, minutesUntilRetry, recordFailure } from "@/lib/insights/auth/rate-limit";
-import { createSession, deleteSession } from "@/lib/insights/auth/session";
-import { repo } from "@/lib/insights/data";
+import { coachForUser } from "@/lib/insights/auth/dal";
+import { setRole } from "@/lib/insights/auth/roles";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type LoginState = { status: "idle" | "error"; message?: string; email?: string };
 
@@ -18,43 +16,34 @@ const safeNext = (v: FormDataEntryValue | null) => {
 };
 
 export async function signIn(_prev: LoginState, formData: FormData): Promise<LoginState> {
-  const email = String(formData.get("email") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   if (!EMAIL.test(email)) return { status: "error", message: "Saisissez une adresse e-mail valide.", email };
   if (!password) return { status: "error", message: "Saisissez votre mot de passe.", email };
 
-  const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "local";
-  if (isRateLimited(ip))
-    return {
-      status: "error",
-      message: `Trop de tentatives échouées. Réessayez dans ${minutesUntilRetry(ip)} min.`,
-      email,
-    };
-
-  const result = await authProvider.signIn(email, password);
-  if (!result.ok) {
-    if (result.reason === "not_configured") {
-      return {
-        status: "error",
-        message: "L’authentification n’est pas configurée sur ce serveur. Consultez le fichier .env.example.",
-        email,
-      };
-    }
-    recordFailure(ip);
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error || !data.user) {
+    if (error?.code === "over_request_rate_limit")
+      return { status: "error", message: "Trop de tentatives. Réessayez dans quelques minutes.", email };
     return { status: "error", message: "Adresse e-mail ou mot de passe incorrect.", email };
   }
-  clearFailures(ip);
 
-  // Link the authorized e-mail to its coach record (the owner account by default).
-  let coach = await repo.coaches.findByEmail(result.email);
-  if (!coach) coach = await repo.coaches.update("coach-alioune", { email: result.email });
-
-  await createSession(coach.id, result.email);
+  const coach = await coachForUser({ id: data.user.id, email: (data.user.email ?? email).toLowerCase() });
+  if (!coach) {
+    await supabase.auth.signOut();
+    return { status: "error", message: "Ce compte n’a pas accès à PAF Insights.", email };
+  }
+  if (data.user.app_metadata?.role !== "coach") {
+    await setRole(data.user.id, "coach");
+    // New token so the role is in the session cookie right away.
+    await supabase.auth.refreshSession();
+  }
   redirect(safeNext(formData.get("next")));
 }
 
 export async function signOut() {
-  await deleteSession();
+  const supabase = await createSupabaseServerClient();
+  await supabase.auth.signOut();
   redirect("/connexion");
 }

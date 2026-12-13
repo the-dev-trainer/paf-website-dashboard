@@ -1,18 +1,55 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { cache } from "react";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { repo } from "../data";
-import type { Coach } from "../types";
-import { readSession } from "./session";
+import type { Client, Coach } from "../types";
 
 /**
- * Data Access Layer guard. Every dashboard page and every Server Action
- * calls this: the proxy redirect is only an optimistic first check.
+ * Data Access Layer guards. Every page and every Server Action calls one of
+ * these: the proxy redirect is only an optimistic first check.
+ *
+ * A Supabase Auth user is a coach if a `coaches` row points to it, and a
+ * client if a `clients` row does. Nothing else gets in.
  */
-export async function requireCoach(): Promise<Coach> {
-  const session = await readSession();
-  if (!session) redirect("/connexion");
-  const coach = await repo.coaches.get(session.sub);
-  // The session must still match the authorized coach record.
-  if (!coach || coach.email?.toLowerCase() !== session.email.toLowerCase()) redirect("/connexion");
-  return coach;
+
+/** The signed-in Supabase user, verified (JWT signature checked), once per request. */
+export const getAuthUser = cache(async (): Promise<{ id: string; email: string } | null> => {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  if (error || !data?.claims?.sub) return null;
+  return { id: data.claims.sub, email: String(data.claims.email ?? "").toLowerCase() };
+});
+
+/** The coach behind a Supabase user. Links the account on first sign in by e-mail. */
+export async function coachForUser(user: { id: string; email: string }): Promise<Coach | null> {
+  const linked = await repo.coaches.findByUserId(user.id);
+  if (linked) return linked;
+  if (!user.email) return null;
+  const byEmail = await repo.coaches.findByEmail(user.email);
+  if (!byEmail || byEmail.userId) return null;
+  return repo.coaches.update(byEmail.id, { userId: user.id });
 }
+
+/** The client behind a Supabase user, only while their access is active. */
+export async function activeClientForUser(userId: string): Promise<Client | null> {
+  const client = await repo.clients.findByUserId(userId);
+  if (!client || client.status !== "active" || !client.portalActive) return null;
+  return client;
+}
+
+export const requireCoach = cache(async (): Promise<Coach> => {
+  const user = await getAuthUser();
+  if (!user) redirect("/connexion");
+  const coach = await coachForUser(user);
+  if (!coach) redirect("/connexion?refus=1");
+  return coach;
+});
+
+export const requireClient = cache(async (): Promise<Client> => {
+  const user = await getAuthUser();
+  if (!user) redirect("/espace-client/connexion");
+  const client = await activeClientForUser(user.id);
+  if (!client) redirect("/espace-client/connexion?refus=1");
+  return client;
+});

@@ -4,13 +4,17 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { repo } from "@/lib/insights/data";
-import { isISODate, todayISO } from "@/lib/insights/domain/dates";
+import { isISODate } from "@/lib/insights/domain/dates";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MAX_PACK_SESSIONS } from "@/lib/insights/domain/packs";
+import { isTime } from "@/lib/insights/domain/bookings";
 import { createClient, renewPack, updateClient } from "@/lib/insights/services/clients";
-import { saveConsultation, setConsultationStatus } from "@/lib/insights/services/consultations";
+import { saveConsultation, setConsultationPaid, setConsultationStatus } from "@/lib/insights/services/consultations";
 import { ServiceError } from "@/lib/insights/services/errors";
 import { markAllNotificationsRead, markNotificationRead, notificationMessage } from "@/lib/insights/services/notifications";
 import { recordSession, voidSession } from "@/lib/insights/services/sessions";
+import { cancelBookingAsCoach, scheduleBooking } from "@/lib/insights/services/bookings";
+import { createClientAccount, setClientPassword, setPortalActive } from "@/lib/insights/services/client-access";
 import { parseClientForm, parseConsultationForm, type FieldErrors } from "@/lib/insights/services/validation";
 import type { ConsultationStatus } from "@/lib/insights/types";
 
@@ -132,6 +136,77 @@ export async function voidSessionAction(_prev: FormState, fd: FormData): Promise
 }
 
 /* ------------------------------------------------------------------ */
+/* Planned sessions                                                    */
+/* ------------------------------------------------------------------ */
+
+export async function scheduleBookingAction(clientId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const coach = await requireCoach();
+  const date = String(fd.get("date") ?? "");
+  const time = String(fd.get("time") ?? "");
+  const errors: FieldErrors = {};
+  if (!isISODate(date)) errors.date = "Date requise.";
+  if (!isTime(time)) errors.time = "Heure requise.";
+  if (Object.keys(errors).length) return { errors };
+  try {
+    await scheduleBooking(coach, { clientId, date, time });
+  } catch (e) {
+    return { message: toMessage(e) };
+  }
+  invalidate();
+  return { ok: true, message: "Séance planifiée. Le client la voit dans son espace." };
+}
+
+export async function cancelBookingAction(bookingId: string): Promise<FormState> {
+  const coach = await requireCoach();
+  try {
+    await cancelBookingAsCoach(coach, bookingId);
+  } catch (e) {
+    return { ok: false, message: toMessage(e) };
+  }
+  invalidate();
+  return { ok: true, message: "Séance annulée. Elle ne compte pas dans les annulations du client." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Client space access                                                 */
+/* ------------------------------------------------------------------ */
+
+export async function createClientAccountAction(clientId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const coach = await requireCoach();
+  const password = String(fd.get("password") ?? "");
+  const activate = fd.get("activate") === "on";
+  try {
+    await createClientAccount(coach, { clientId, password, activate });
+  } catch (e) {
+    return { ok: false, message: toMessage(e) };
+  }
+  invalidate();
+  return { ok: true, message: activate ? "Compte créé et activé." : "Compte créé. Activez le quand vous êtes prêt." };
+}
+
+export async function setClientPasswordAction(clientId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const coach = await requireCoach();
+  try {
+    await setClientPassword(coach, clientId, String(fd.get("password") ?? ""));
+  } catch (e) {
+    return { ok: false, message: toMessage(e) };
+  }
+  invalidate();
+  return { ok: true, message: "Mot de passe modifié." };
+}
+
+export async function setPortalActiveAction(clientId: string, active: boolean): Promise<FormState> {
+  const coach = await requireCoach();
+  try {
+    await setPortalActive(coach, clientId, active);
+  } catch (e) {
+    return { ok: false, message: toMessage(e) };
+  }
+  invalidate();
+  return { ok: true, message: active ? "Accès activé : le client peut se connecter." : "Accès désactivé." };
+}
+
+/* ------------------------------------------------------------------ */
 /* Consultations                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -154,6 +229,18 @@ export async function setConsultationStatusAction(id: string, status: Consultati
   if (!["scheduled", "completed", "cancelled"].includes(status)) return { message: "Statut invalide." };
   try {
     await setConsultationStatus(coach, id, status);
+  } catch (e) {
+    return { message: toMessage(e) };
+  }
+  invalidate();
+  return { ok: true };
+}
+
+/** A coach confirms (or undoes) the payment of a consultation booked online. */
+export async function setConsultationPaidAction(id: string, paid: boolean): Promise<FormState> {
+  const coach = await requireCoach();
+  try {
+    await setConsultationPaid(coach, id, paid);
   } catch (e) {
     return { message: toMessage(e) };
   }
@@ -202,11 +289,22 @@ export async function updateProfileAction(_prev: FormState, fd: FormData): Promi
   return { ok: true, message: "Profil enregistré." };
 }
 
-export async function resetDemoAction(): Promise<FormState> {
+export async function changePasswordAction(_prev: FormState, fd: FormData): Promise<FormState> {
   await requireCoach();
-  if (process.env.NODE_ENV === "production" && process.env.INSIGHTS_ALLOW_DEV_AUTH !== "true")
-    return { message: "Indisponible en production." };
-  await repo.reset();
-  invalidate();
-  return { ok: true, message: `Données de démonstration réinitialisées (${todayISO()}).` };
+  const password = String(fd.get("password") ?? "");
+  const confirm = String(fd.get("confirm") ?? "");
+  const errors: FieldErrors = {};
+  if (password.length < 8) errors.password = "Au moins 8 caractères.";
+  else if (password.length > 72) errors.password = "72 caractères maximum.";
+  if (confirm !== password) errors.confirm = "Les deux mots de passe ne correspondent pas.";
+  if (Object.keys(errors).length) return { errors };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    if (error.code === "same_password") return { errors: { password: "C’est déjà votre mot de passe actuel." } };
+    if (error.code === "weak_password") return { errors: { password: "Mot de passe trop faible." } };
+    console.error("[PAF Insights]", error);
+    return { message: "Impossible de modifier le mot de passe. Réessayez." };
+  }
+  return { ok: true, message: "Mot de passe modifié." };
 }

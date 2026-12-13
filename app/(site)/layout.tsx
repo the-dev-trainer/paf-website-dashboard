@@ -1,6 +1,7 @@
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { RevealObserver } from "@/components/ui/RevealObserver";
+import { CartDrawer } from "@/components/boutique/CartDrawer";
 
 /** Public website chrome: navbar, footer and scroll reveals. */
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -16,6 +17,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <main id="contenu">{children}</main>
       <Footer />
       <RevealObserver />
+      <CartDrawer />
     </>
   );
 }

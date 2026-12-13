@@ -44,6 +44,15 @@ export function notificationMessage(
       return { title: "Dernière séance", body: `Urgent : il ne reste qu’une seule séance à ${name} sur son ${pack}.` };
     case "pack_completed":
       return { title: "Pack terminé", body: `${name} a utilisé toutes les séances de son ${pack}. Pensez au renouvellement.` };
+    case "booking_cancelled":
+      // For this kind, `remaining` holds the cancellations the client has left on the pack.
+      return {
+        title: "Séance annulée",
+        body:
+          n.remaining > 0
+            ? `${name} a annulé une séance planifiée. Il lui reste ${n.remaining} annulation possible.`
+            : `${name} a annulé une séance planifiée et n’a plus d’annulation possible sur ce pack.`,
+      };
   }
 }
 
