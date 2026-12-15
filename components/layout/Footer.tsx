@@ -123,15 +123,24 @@ export function Footer() {
           </nav>
 
           <div className="lg:col-span-3">
-            <h3 className="label text-white/50">Espace coach</h3>
-            <p className="mt-5 text-sm leading-relaxed text-white/60">Accès réservé aux coachs PAF.</p>
-            <Link
-              href={routes.login}
-              className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-white transition-colors hover:text-purple"
-            >
-              Se connecter à PAF Insights
-              <Arrow />
-            </Link>
+            <h3 className="label text-white/50">Se connecter</h3>
+            <ul className="mt-5 space-y-3">
+              {[
+                { href: routes.clientLogin, label: "Espace client (centre)" },
+                { href: routes.memberLogin, label: "Cours en ligne" },
+                { href: routes.login, label: "Espace coach" },
+              ].map((l) => (
+                <li key={l.href}>
+                  <Link
+                    href={l.href}
+                    className="inline-flex items-center gap-2 text-sm font-semibold text-white transition-colors hover:text-purple"
+                  >
+                    {l.label}
+                    <Arrow />
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
 

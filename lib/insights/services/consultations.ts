@@ -1,7 +1,10 @@
 import "server-only";
 import { repo } from "../data";
 import { formatDate } from "../domain/dates";
-import type { Coach, ConsultationStatus } from "../types";
+import type { InsightsRepository } from "../data";
+import type { Coach, Consultation, ConsultationStatus } from "../types";
+import { consultationPrice } from "@/lib/payment";
+import { formatPrice } from "@/lib/site";
 import { ServiceError } from "./errors";
 import type { ConsultationInput } from "./validation";
 
@@ -49,27 +52,48 @@ export async function saveConsultation(actor: Coach, id: string | null, input: C
   });
 }
 
-/** A coach confirms (or undoes) the payment of an online booking. */
-export async function setConsultationPaid(actor: Coach, id: string, paid: boolean) {
+/**
+ * What a coach answers to the payment of an online booking:
+ *   paid          received, the full price
+ *   rejected      nothing received with that reference
+ *   insufficient  less than the price received (`amountReceived`, FCFA)
+ *   undo          back to "to verify" (or "pending" without a reference)
+ * The client sees the answer on their booking page.
+ */
+export type PaymentDecision = "paid" | "rejected" | "insufficient" | "undo";
+
+export async function reviewConsultationPayment(actor: Coach, id: string, decision: PaymentDecision, amountReceived?: number) {
   return repo.transaction(async (tx) => {
     const c = await tx.consultations.get(id);
     if (!c) throw new ServiceError("Consultation introuvable.");
     if (c.paymentStatus === "none") throw new ServiceError("Cette consultation n’a pas de paiement en ligne.");
-    if (paid === (c.paymentStatus === "paid")) return;
-    await tx.consultations.update(id, {
-      paymentStatus: paid ? "paid" : c.paymentReference ? "submitted" : "pending",
-      paidAt: paid ? stamp() : null,
-    });
-    await tx.activity.create({
-      type: "consultation_updated",
-      clientId: c.clientId,
-      coachId: actor.id,
-      message: paid
-        ? `Paiement reçu pour la consultation de ${c.clientName} du ${formatDate(c.date)}.`
-        : `Paiement de ${c.clientName} (${formatDate(c.date)}) remis en attente.`,
-      createdAt: stamp(),
-    });
+    const price = consultationPrice(c.type);
+    const when = `${c.clientName} (${formatDate(c.date)})`;
+
+    if (decision === "paid") {
+      if (c.paymentStatus === "paid") return;
+      await tx.consultations.update(id, { paymentStatus: "paid", paidAt: stamp(), paymentAmountReceived: price ?? null });
+      return log(tx, actor, c, `Paiement reçu pour la consultation de ${when}.`);
+    }
+    if (decision === "rejected") {
+      await tx.consultations.update(id, { paymentStatus: "rejected", paidAt: null });
+      return log(tx, actor, c, `Paiement non reçu pour ${when}${c.paymentReference ? ` (réf. ${c.paymentReference})` : ""}.`);
+    }
+    if (decision === "insufficient") {
+      if (!price) throw new ServiceError("Le tarif de cette consultation est inconnu.");
+      if (amountReceived === undefined || !Number.isInteger(amountReceived) || amountReceived < 0 || amountReceived >= price)
+        throw new ServiceError(`Indiquez le montant reçu, entre 0 et ${formatPrice(price - 1)}.`);
+      await tx.consultations.update(id, { paymentStatus: "insufficient", paidAt: null, paymentAmountReceived: amountReceived });
+      return log(tx, actor, c, `Paiement insuffisant pour ${when} : ${formatPrice(amountReceived)} reçus sur ${formatPrice(price)}.`);
+    }
+    // undo
+    await tx.consultations.update(id, { paymentStatus: c.paymentReference ? "submitted" : "pending", paidAt: null });
+    return log(tx, actor, c, `Paiement de ${when} remis en attente.`);
   });
+}
+
+function log(tx: InsightsRepository, actor: Coach, c: Consultation, message: string) {
+  return tx.activity.create({ type: "consultation_updated", clientId: c.clientId, coachId: actor.id, message, createdAt: stamp() });
 }
 
 export async function setConsultationStatus(actor: Coach, id: string, status: ConsultationStatus) {

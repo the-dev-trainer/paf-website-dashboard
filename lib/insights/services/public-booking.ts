@@ -111,6 +111,8 @@ export type PublicBookingView = {
   paymentStatus: PaymentStatus;
   paymentMethod: PaymentMethod | null;
   paymentReference: string | null;
+  /** FCFA received so far, when the payment was found insufficient. */
+  amountReceived: number | null;
 };
 
 const TOKEN = /^[A-Za-z0-9_-]{32}$/;
@@ -128,6 +130,7 @@ export async function getPublicBooking(token: string): Promise<PublicBookingView
     paymentStatus: c.paymentStatus,
     paymentMethod: c.paymentMethod,
     paymentReference: c.paymentReference,
+    amountReceived: c.paymentAmountReceived ?? null,
   };
 }
 
@@ -140,11 +143,14 @@ export async function declarePayment(token: string, method: PaymentMethod, refer
     if (c.status === "cancelled") throw new ServiceError("Cette réservation a été annulée. Contactez-nous sur WhatsApp.");
     if (c.paymentStatus === "paid") return;
     await tx.consultations.update(c.id, { paymentStatus: "submitted", paymentMethod: method, paymentReference: reference });
+    // After "insuffisant" the new reference is for the rest; after "non reçu", a new try.
+    const context =
+      c.paymentStatus === "insufficient" ? " pour le reste du montant" : c.paymentStatus === "rejected" ? " après « paiement non reçu »" : "";
     await tx.activity.create({
       type: "consultation_updated",
       clientId: c.clientId,
       coachId: c.professionalId,
-      message: `Paiement à vérifier : ${c.clientName} déclare avoir payé par ${paymentLabel(method)} (réf. ${reference}).`,
+      message: `Paiement à vérifier : ${c.clientName} déclare avoir payé${context} par ${paymentLabel(method)} (réf. ${reference}).`,
       createdAt: new Date().toISOString(),
     });
   });

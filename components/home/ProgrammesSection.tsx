@@ -47,7 +47,7 @@ export function ProgrammesSection() {
                   </h3>
                 </div>
                 <div className="flex flex-1 flex-col px-5 pt-2 pb-5">
-                  <p className="text-sm font-semibold text-purple">{formatPrice(PROGRAMME_PRICE)}</p>
+                  <p className="text-sm font-semibold text-purple">{formatPrice(PROGRAMME_PRICE)} / mois</p>
                   <p className="mt-2 flex-1 text-sm leading-relaxed text-fog">{p.description}</p>
                   <span className="mt-5 inline-flex items-center justify-between gap-3 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold transition-colors duration-500 group-hover:border-purple group-hover:bg-purple group-hover:text-ink">
                     Découvrir

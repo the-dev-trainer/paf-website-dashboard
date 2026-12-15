@@ -61,6 +61,10 @@ export default function LoginPage({ searchParams }: PageProps<"/connexion">) {
               Espace client
             </Link>
             {" · "}
+            <Link href="/mon-programme/connexion" className="font-medium text-in-muted underline-offset-4 hover:text-in-fg hover:underline">
+              Cours en ligne
+            </Link>
+            {" · "}
             <Link href="/" className="font-medium text-in-muted underline-offset-4 hover:text-in-fg hover:underline">
               Retour au site
             </Link>

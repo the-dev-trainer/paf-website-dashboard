@@ -11,8 +11,9 @@ const HOVER_CLOSE_DELAY = 160;
 const LOGIN_MENU = "Se connecter";
 
 const LOGIN_LINKS = [
-  { href: routes.login, label: "Espace coach", text: "Suivi des clients et des séances" },
-  { href: routes.clientLogin, label: "Espace client", text: "Ma progression et mes séances" },
+  { href: routes.clientLogin, label: "Espace client", text: "Clients du centre : mes séances et ma progression" },
+  { href: routes.memberLogin, label: "Cours en ligne", text: "Mes vidéos et mon abonnement" },
+  { href: routes.login, label: "Espace coach", text: "Réservé aux coachs PAF" },
 ];
 
 export function Navbar() {

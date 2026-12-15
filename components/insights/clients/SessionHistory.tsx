@@ -5,11 +5,24 @@ import { voidSessionAction, type FormState } from "@/app/(insights)/insights/act
 import { formatDate, formatRelative } from "@/lib/insights/domain/dates";
 import type { TrainingSession } from "@/lib/insights/types";
 import { Dialog } from "../Dialog";
-import { IconSessions, IconUndo } from "../icons";
+import { IconCheck, IconSessions, IconUndo } from "../icons";
 import { btn, EmptyState, inputCls } from "../ui";
 import { useToast } from "../Toaster";
+import { FeedbackDetails, RatingBadge } from "./SessionFeedback";
 
-export function SessionHistory({ sessions, total }: { sessions: TrainingSession[]; total: number }) {
+export function SessionHistory({
+  sessions,
+  total,
+  clientHasAccess,
+  showFeedback,
+}: {
+  sessions: TrainingSession[];
+  total: number;
+  /** Ratings and written feedback: admins only. */
+  showFeedback: boolean;
+  /** Whether the client can sign in to their space to sign their feedback. */
+  clientHasAccess: boolean;
+}) {
   const [target, setTarget] = useState<TrainingSession | null>(null);
 
   // Number completed sessions in chronological order (voided ones are not counted).
@@ -28,30 +41,57 @@ export function SessionHistory({ sessions, total }: { sessions: TrainingSession[
       <ol className="divide-y divide-in-border">
         {sessions.map((s) => {
           const voided = s.status === "voided";
+          const hasFeedback =
+            showFeedback && (s.feedbackRating !== null || !!s.feedbackExperience || !!s.feedbackDiscomfort);
           return (
-            <li key={s.id} className="flex items-center gap-4 px-5 py-3">
-              <span
-                className={`flex h-8 w-12 shrink-0 items-center justify-center rounded-md text-xs font-semibold tabular-nums ${
-                  voided ? "bg-in-subtle text-in-faint" : "bg-in-accent-soft text-in-accent-text"
-                }`}
-              >
-                {voided ? "Ann." : `${order.get(s.id)}/${total}`}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className={`text-sm font-medium ${voided ? "text-in-faint line-through" : ""}`}>
-                  Séance du {formatDate(s.performedOn)}
-                </p>
-                <p className="truncate text-xs text-in-muted">
-                  {voided
-                    ? `Annulée ${s.voidedAt ? formatRelative(s.voidedAt) : ""} : ${s.voidReason}`
-                    : `Enregistrée ${formatRelative(s.recordedAt)}`}
-                </p>
+            <li key={s.id} className="px-5 py-3">
+              <div className="flex items-center gap-4">
+                <span
+                  className={`flex h-8 w-12 shrink-0 items-center justify-center rounded-md text-xs font-semibold tabular-nums ${
+                    voided ? "bg-in-subtle text-in-faint" : "bg-in-accent-soft text-in-accent-text"
+                  }`}
+                >
+                  {voided ? "Ann." : `${order.get(s.id)}/${total}`}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-sm font-medium ${voided ? "text-in-faint line-through" : ""}`}>
+                    Séance du {formatDate(s.performedOn)}
+                  </p>
+                  <p className="truncate text-xs text-in-muted">
+                    {voided
+                      ? `Annulée ${s.voidedAt ? formatRelative(s.voidedAt) : ""} : ${s.voidReason}`
+                      : `Enregistrée ${formatRelative(s.recordedAt)}`}
+                  </p>
+                </div>
+                {showFeedback && s.feedbackRating !== null && !voided && (
+                  <RatingBadge rating={s.feedbackRating} withLabel={false} />
+                )}
+                {s.feedbackRating !== null && !voided && <SignatureStatus session={s} clientHasAccess={clientHasAccess} />}
+                {!voided && !s.clientSignedAt && (
+                  <button type="button" onClick={() => setTarget(s)} className={btn("ghost", "sm")}>
+                    <IconUndo className="h-4 w-4" />
+                    Corriger
+                  </button>
+                )}
               </div>
-              {!voided && (
-                <button type="button" onClick={() => setTarget(s)} className={btn("ghost", "sm")}>
-                  <IconUndo className="h-4 w-4" />
-                  Corriger
-                </button>
+              {hasFeedback && !voided && (
+                <details className="group mt-2 ml-16">
+                  <summary className="cursor-pointer text-xs font-medium text-in-accent-text select-none hover:underline">
+                    Retour du client
+                  </summary>
+                  <div className="mt-2 rounded-lg bg-in-subtle px-3 py-2.5">
+                    <FeedbackDetails experience={s.feedbackExperience} discomfort={s.feedbackDiscomfort} />
+                    {s.clientSignedAt && (
+                      <p className="mt-2.5 border-t border-in-border pt-2 text-[0.72rem] text-in-muted">
+                        Signé par le client {formatRelative(s.clientSignedAt)}
+                        {s.clientChangedFeedback &&
+                          (s.feedbackRatingByCoach !== null && s.feedbackRatingByCoach !== s.feedbackRating
+                            ? ` · le client a corrigé la note saisie (${s.feedbackRatingByCoach}/10 → ${s.feedbackRating}/10)`
+                            : " · le client a corrigé les réponses saisies")}
+                      </p>
+                    )}
+                  </div>
+                </details>
               )}
             </li>
           );
@@ -59,6 +99,33 @@ export function SessionHistory({ sessions, total }: { sessions: TrainingSession[
       </ol>
       <VoidDialog key={target?.id ?? "none"} session={target} onClose={() => setTarget(null)} />
     </>
+  );
+}
+
+function SignatureStatus({ session, clientHasAccess }: { session: TrainingSession; clientHasAccess: boolean }) {
+  if (session.clientSignedAt)
+    return (
+      <span
+        title={session.clientChangedFeedback ? "Signé après correction par le client" : "Signé par le client"}
+        className={`inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs font-medium whitespace-nowrap ${
+          session.clientChangedFeedback ? "bg-in-warn-soft text-in-warn" : "bg-in-ok-soft text-in-ok"
+        }`}
+      >
+        <IconCheck className="h-3.5 w-3.5" />
+        {session.clientChangedFeedback ? "Signé, corrigé" : "Signé"}
+      </span>
+    );
+  return (
+    <span
+      title={
+        clientHasAccess
+          ? "Le client doit signer son retour depuis son espace"
+          : "Le client n’a pas d’accès actif à son espace : il ne peut pas signer"
+      }
+      className="inline-flex h-6 items-center rounded-full bg-in-subtle px-2 text-xs font-medium whitespace-nowrap text-in-muted"
+    >
+      {clientHasAccess ? "À signer" : "Sans accès client"}
+    </span>
   );
 }
 

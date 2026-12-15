@@ -24,6 +24,7 @@ export function ClientForm({
   defaults,
   coaches,
   completed = 0,
+  lockedSize = false,
   hasPack = true,
   cancelHref,
   submitLabel,
@@ -33,6 +34,8 @@ export function ClientForm({
   coaches: { id: string; name: string }[];
   /** Sessions already done on the current pack: the total cannot go below it. */
   completed?: number;
+  /** The client signed the pack's recap: its size can no longer change. */
+  lockedSize?: boolean;
   hasPack?: boolean;
   cancelHref: string;
   submitLabel: string;
@@ -40,7 +43,9 @@ export function ClientForm({
   const [state, formAction, pending] = useActionState(action, {});
   const e = state.errors ?? {};
   const invalid = (k: string) => (e[k] ? { "aria-invalid": true, "aria-describedby": `${k}-error` } : {});
-  const sizes = Array.from(new Set([...PACK_SIZES, defaults.totalSessions])).sort((a, b) => b - a);
+  const sizes = lockedSize
+    ? [defaults.totalSessions]
+    : Array.from(new Set([...PACK_SIZES, defaults.totalSessions])).sort((a, b) => b - a);
 
   return (
     <form action={formAction} noValidate className="space-y-6">
@@ -97,7 +102,7 @@ export function ClientForm({
             label="Séances achetées"
             htmlFor="totalSessions"
             error={e.totalSessions}
-            hint={`Maximum ${MAX_PACK_SESSIONS} séances par pack.`}
+            hint={lockedSize ? "Bilan signé par le client : le pack est clôturé." : `Maximum ${MAX_PACK_SESSIONS} séances par pack.`}
           >
             <select id="totalSessions" name="totalSessions" defaultValue={defaults.totalSessions} className={inputCls} {...invalid("totalSessions")}>
               {sizes.map((n) => (

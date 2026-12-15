@@ -1,0 +1,35 @@
+import "server-only";
+import { repo } from "@/lib/insights/data";
+import { memberByUserId } from "@/lib/programmes/service";
+
+/**
+ * The three kinds of accounts each have their own login page:
+ *   coach   /connexion                 (PAF Insights)
+ *   client  /espace-client/connexion   (clients of the centre)
+ *   member  /mon-programme/connexion   (online programmes)
+ * When someone signs in at the wrong one, we tell them which one is theirs.
+ */
+export type AccountKind = "coach" | "client" | "member";
+
+export async function accountKind(userId: string): Promise<AccountKind | null> {
+  if (await repo.coaches.findByUserId(userId)) return "coach";
+  if (await repo.clients.findByUserId(userId)) return "client";
+  try {
+    if (await memberByUserId(userId)) return "member";
+  } catch {
+    /* programmes not set up yet */
+  }
+  return null;
+}
+
+const WRONG_DOOR: Record<AccountKind, string> = {
+  coach: "Ce compte est un compte coach : connectez-vous depuis « Espace coach ».",
+  client: "Ce compte est un compte client du centre : connectez-vous depuis « Espace client ».",
+  member: "Ce compte est un compte de cours en ligne : connectez-vous depuis « Cours en ligne ».",
+};
+
+/** Message for an account that exists but belongs to another login page (null if none). */
+export async function wrongDoorMessage(userId: string, here: AccountKind): Promise<string | null> {
+  const kind = await accountKind(userId);
+  return kind && kind !== here ? WRONG_DOOR[kind] : null;
+}

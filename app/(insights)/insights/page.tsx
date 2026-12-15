@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { IconActivity, IconCalendar, IconChevronRight, IconClients, IconPlus, IconSessions } from "@/components/insights/icons";
-import { Avatar, ButtonLink, EmptyState, PackPill, PageHeader, PageSkeleton, Panel, ProgressBar } from "@/components/insights/ui";
+import { RatingBadge } from "@/components/insights/clients/SessionFeedback";
+import { Avatar, ButtonLink, EmptyState, PackPill, PageHeader, PageSkeleton, Panel, Pill, ProgressBar } from "@/components/insights/ui";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { formatDayMonth, formatRelative, formatWeekday, todayISO } from "@/lib/insights/domain/dates";
 import { packLabel } from "@/lib/insights/domain/packs";
@@ -31,11 +32,15 @@ const ACTIVITY_ICON: Record<ActivityType, React.ReactNode> = {
   booking_created: <IconCalendar className="h-4 w-4" />,
   booking_cancelled: <IconCalendar className="h-4 w-4" />,
   client_access_updated: <IconClients className="h-4 w-4" />,
+  feedback_signed: <IconSessions className="h-4 w-4" />,
+  recap_signed: <IconActivity className="h-4 w-4" />,
+  coach_updated: <IconClients className="h-4 w-4" />,
 };
 
 async function Overview() {
   const coach = await requireCoach();
-  const { stats, watchlist, upcoming, activity } = await getOverview();
+  const { stats, watchlist, upcoming, activity, coachRatings, recapsToSign } = await getOverview(coach);
+  const admin = coach.isAdmin;
   const today = todayISO();
   const firstName = coach.name.replace(/^Coach\s+/i, "");
 
@@ -51,7 +56,9 @@ async function Overview() {
       href: "/insights/clients?statut=alertes",
       tone: stats.endingSoon > 0 ? "text-in-warn" : "",
     },
-    { label: "Consultations à venir", value: stats.upcomingConsultations, hint: "planifiées", href: "/insights/consultations" },
+    ...(admin
+      ? [{ label: "Consultations à venir", value: stats.upcomingConsultations, hint: "planifiées", href: "/insights/consultations" }]
+      : []),
   ];
 
   return (
@@ -61,10 +68,18 @@ async function Overview() {
         description="Voici l’état du centre aujourd’hui."
         actions={
           <>
-            <ButtonLink href="/insights/consultations?nouvelle=1" variant="secondary">
-              <IconCalendar className="h-4 w-4" />
-              Planifier une consultation
-            </ButtonLink>
+            {admin && (
+              <ButtonLink href="/insights/consultations?nouvelle=1" variant="secondary">
+                <IconCalendar className="h-4 w-4" />
+                Planifier une consultation
+              </ButtonLink>
+            )}
+            {admin && (
+              <ButtonLink href="/insights/consultations?commencer=1" variant="secondary">
+                <IconPlus className="h-4 w-4" />
+                Commencer une consultation
+              </ButtonLink>
+            )}
             <ButtonLink href="/insights/clients/nouveau">
               <IconPlus className="h-4 w-4" />
               Nouveau client
@@ -74,7 +89,7 @@ async function Overview() {
       />
 
       {/* Key figures */}
-      <section aria-label="Indicateurs clés" className="grid grid-cols-2 overflow-hidden rounded-xl border border-in-border bg-in-border gap-px md:grid-cols-3 xl:grid-cols-6">
+      <section aria-label="Indicateurs clés" className={`grid grid-cols-2 overflow-hidden rounded-xl border border-in-border bg-in-border gap-px md:grid-cols-3 ${admin ? "xl:grid-cols-6" : "xl:grid-cols-5"}`}>
         {cells.map((c) => {
           const body = (
             <>
@@ -95,10 +110,36 @@ async function Overview() {
         })}
       </section>
 
+      {/* End-of-pack recaps the client signed, waiting for this coach */}
+      {recapsToSign.length > 0 && (
+        <Panel className="mt-6" title="Bilans de fin de pack à signer" action={<Pill tone="warn">{recapsToSign.length}</Pill>}>
+          <ul className="divide-y divide-in-border">
+            {recapsToSign.map(({ pack, client }) => (
+              <li key={pack.id}>
+                <Link
+                  href={`/insights/clients/${client.id}#bilan-${pack.id}`}
+                  className="flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-in-subtle"
+                >
+                  <Avatar name={fullName(client)} size={32} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{fullName(client)}</span>
+                    <span className="block truncate text-xs text-in-muted">
+                      {packLabel(pack.totalSessions)} · signé par le client {pack.recapClientSignedAt ? formatRelative(pack.recapClientSignedAt) : ""}
+                    </span>
+                  </span>
+                  <span className="text-[0.8rem] font-medium text-in-accent-text">Signer</span>
+                  <IconChevronRight className="h-4 w-4 text-in-faint" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         {/* Watchlist */}
         <Panel
-          className="xl:col-span-2"
+          className={admin ? "xl:col-span-2" : "xl:col-span-3"}
           title="Packs à surveiller"
           action={
             <Link href="/insights/clients?statut=alertes" className="text-[0.8rem] font-medium text-in-accent-text hover:underline">
@@ -142,73 +183,102 @@ async function Overview() {
           )}
         </Panel>
 
-        {/* Upcoming consultations */}
-        <Panel
-          title="Prochaines consultations"
-          action={
-            <Link href="/insights/consultations" className="text-[0.8rem] font-medium text-in-accent-text hover:underline">
-              Agenda
-            </Link>
-          }
-        >
-          {upcoming.length === 0 ? (
-            <EmptyState title="Aucune consultation planifiée" />
+        {/* Upcoming consultations (admins only) */}
+        {admin && (
+          <Panel
+            title="Prochaines consultations"
+            action={
+              <Link href="/insights/consultations" className="text-[0.8rem] font-medium text-in-accent-text hover:underline">
+                Agenda
+              </Link>
+            }
+          >
+            {upcoming.length === 0 ? (
+              <EmptyState title="Aucune consultation planifiée" />
+            ) : (
+              <ul className="divide-y divide-in-border">
+                {upcoming.map((c) => (
+                  <li key={c.id} className="flex items-center gap-4 px-5 py-3.5">
+                    <span className="flex w-11 shrink-0 flex-col items-center rounded-lg border border-in-border py-1.5 leading-none">
+                      <span className="text-[0.62rem] font-medium text-in-muted uppercase">{formatWeekday(c.date)}</span>
+                      <span className="mt-1 text-base font-semibold tabular-nums">{c.date.slice(8, 10)}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{c.clientName}</span>
+                      <span className="block truncate text-xs text-in-muted">
+                        {c.type} · {c.time.replace(":", "h")}
+                      </span>
+                    </span>
+                    {c.date === today && (
+                      <span className="rounded-full bg-in-accent-soft px-2 py-0.5 text-[0.68rem] font-medium text-in-accent-text">
+                        Aujourd’hui
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        )}
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        {/* Activity */}
+        <Panel className={coachRatings ? "xl:col-span-2" : "xl:col-span-3"} title="Activité récente">
+          {activity.length === 0 ? (
+            <EmptyState title="Aucune activité pour l’instant" />
           ) : (
-            <ul className="divide-y divide-in-border">
-              {upcoming.map((c) => (
-                <li key={c.id} className="flex items-center gap-4 px-5 py-3.5">
-                  <span className="flex w-11 shrink-0 flex-col items-center rounded-lg border border-in-border py-1.5 leading-none">
-                    <span className="text-[0.62rem] font-medium text-in-muted uppercase">{formatWeekday(c.date)}</span>
-                    <span className="mt-1 text-base font-semibold tabular-nums">{c.date.slice(8, 10)}</span>
+            <ol className="divide-y divide-in-border">
+              {activity.map((a) => (
+                <li key={a.id} className="flex items-center gap-3.5 px-5 py-3">
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                      a.type === "session_voided" ? "bg-in-warn-soft text-in-warn" : "bg-in-subtle text-in-muted"
+                    }`}
+                  >
+                    {ACTIVITY_ICON[a.type]}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{c.clientName}</span>
-                    <span className="block truncate text-xs text-in-muted">
-                      {c.type} · {c.time.replace(":", "h")}
-                    </span>
-                  </span>
-                  {c.date === today && (
-                    <span className="rounded-full bg-in-accent-soft px-2 py-0.5 text-[0.68rem] font-medium text-in-accent-text">
-                      Aujourd’hui
-                    </span>
+                  {a.clientId ? (
+                    <Link href={`/insights/clients/${a.clientId}`} className="min-w-0 flex-1 truncate text-sm hover:underline">
+                      {a.message}
+                    </Link>
+                  ) : (
+                    <span className="min-w-0 flex-1 truncate text-sm">{a.message}</span>
                   )}
+                  <time dateTime={a.createdAt} className="shrink-0 text-xs text-in-faint" title={formatDayMonth(a.createdAt.slice(0, 10))}>
+                    {formatRelative(a.createdAt)}
+                  </time>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Panel>
+
+        {/* Clients' ratings of each coach (admins only) */}
+        {coachRatings && (
+          <Panel title="Note des coachs">
+            <ul className="divide-y divide-in-border">
+              {coachRatings.map(({ coach: c, average, count, low, pending }) => (
+                <li key={c.id} className="flex items-center gap-3.5 px-5 py-3.5">
+                  <Avatar name={c.name} size={32} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{c.name}</span>
+                    <span className="block truncate text-xs text-in-muted">
+                      {count === 0 ? "Aucune note signée" : `${count} note${count > 1 ? "s" : ""} signée${count > 1 ? "s" : ""}`}
+                      {pending > 0 && ` · ${pending} à signer`}
+                      {low > 0 && <span className="text-in-urgent"> · {low} note{low > 1 ? "s" : ""} basse{low > 1 ? "s" : ""}</span>}
+                    </span>
+                  </span>
+                  {average !== null && <RatingBadge rating={average} withLabel={false} />}
                 </li>
               ))}
             </ul>
-          )}
-        </Panel>
-      </div>
-
-      {/* Activity */}
-      <Panel className="mt-6" title="Activité récente">
-        {activity.length === 0 ? (
-          <EmptyState title="Aucune activité pour l’instant" />
-        ) : (
-          <ol className="divide-y divide-in-border">
-            {activity.map((a) => (
-              <li key={a.id} className="flex items-center gap-3.5 px-5 py-3">
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                    a.type === "session_voided" ? "bg-in-warn-soft text-in-warn" : "bg-in-subtle text-in-muted"
-                  }`}
-                >
-                  {ACTIVITY_ICON[a.type]}
-                </span>
-                {a.clientId ? (
-                  <Link href={`/insights/clients/${a.clientId}`} className="min-w-0 flex-1 truncate text-sm hover:underline">
-                    {a.message}
-                  </Link>
-                ) : (
-                  <span className="min-w-0 flex-1 truncate text-sm">{a.message}</span>
-                )}
-                <time dateTime={a.createdAt} className="shrink-0 text-xs text-in-faint" title={formatDayMonth(a.createdAt.slice(0, 10))}>
-                  {formatRelative(a.createdAt)}
-                </time>
-              </li>
-            ))}
-          </ol>
+            <p className="border-t border-in-border px-5 py-2.5 text-[0.7rem] text-in-faint">
+              Moyenne des notes signées par les clients dans leur espace · 1–5 pas satisfait · 6–8 correct · 9–10 très satisfait
+            </p>
+          </Panel>
         )}
-      </Panel>
+      </div>
     </>
   );
 }

@@ -5,6 +5,7 @@ import type {
   ClientPack,
   Coach,
   Consultation,
+  ConsultationDossier,
   ID,
   Notification,
   TrainingSession,
@@ -25,6 +26,7 @@ export interface InsightsRepository {
     get(id: ID): Promise<Coach | null>;
     findByEmail(email: string): Promise<Coach | null>;
     findByUserId(userId: ID): Promise<Coach | null>;
+    create(data: New<Coach>): Promise<Coach>;
     update(id: ID, patch: Partial<New<Coach>>): Promise<Coach>;
   };
   clients: {
@@ -61,6 +63,13 @@ export interface InsightsRepository {
     findByAccessToken(token: string): Promise<Consultation | null>;
     create(data: New<Consultation>): Promise<Consultation>;
     update(id: ID, patch: Partial<New<Consultation>>): Promise<Consultation>;
+  };
+  dossiers: {
+    list(filter?: { clientId?: ID }): Promise<ConsultationDossier[]>;
+    get(id: ID): Promise<ConsultationDossier | null>;
+    findByConsultation(consultationId: ID): Promise<ConsultationDossier | null>;
+    create(data: New<ConsultationDossier>): Promise<ConsultationDossier>;
+    update(id: ID, patch: Partial<New<ConsultationDossier>>): Promise<ConsultationDossier>;
   };
   notifications: {
     list(): Promise<Notification[]>;

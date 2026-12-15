@@ -1,28 +1,23 @@
 import Link from "next/link";
 import { PROGRAMME_PRICE, formatPrice, programmes, routes, type Programme } from "@/lib/site";
 import { programmeSteps, type ProgrammePage } from "@/lib/programme-pages";
-import { closing } from "@/lib/univers";
+import { ACCESS_DAYS, PROGRAMME_MONTHS } from "@/lib/programmes/model";
 import { Arrow, Button } from "@/components/ui/Button";
 import { ImageSlot } from "@/components/ui/ImageSlot";
 import { Eyebrow, Photo, Title, wrap } from "@/components/univers/ui";
 import { padL } from "@/components/univers/IntroSections";
 
-/** WhatsApp link with a ready-to-send sign-up message. */
-const signUpLink = (title: string) =>
-  `${closing.whatsapp}?text=${encodeURIComponent(
-    `Bonjour, je souhaite m’inscrire au programme en ligne « ${title} » (${formatPrice(PROGRAMME_PRICE)}).`,
-  )}`;
-
 /** Full page of an online programme: description, price and sign-up. */
 export function ProgrammeDetail({ item, page }: { item: Programme; page: ProgrammePage }) {
   const price = formatPrice(PROGRAMME_PRICE);
-  const signUp = signUpLink(item.title);
+  // Account, then payment of the first month (app/(site)/cours-en-ligne/[slug]/inscription).
+  const signUp = `${routes.programme(item.slug)}/inscription`;
   const lines = item.title.replace(page.accent, "").trim();
   const others = programmes.filter((p) => p.slug !== item.slug);
   const facts = [
-    { label: "Tarif", value: price },
+    { label: "Tarif", value: `${price} / mois` },
     { label: "Format", value: "En ligne, à votre rythme" },
-    { label: "Progression", value: "Planifiée semaine après semaine" },
+    { label: "Durée", value: `${PROGRAMME_MONTHS} mois, un nouveau mois de vidéos à chaque renouvellement` },
     { label: "Par", value: "Les coachs Peak Athletic Force" },
   ];
 
@@ -164,14 +159,16 @@ export function ProgrammeDetail({ item, page }: { item: Programme; page: Program
               <Eyebrow tone="dark">Inscription</Eyebrow>
               <Title id="signup-title" tone="dark" lines={item.title} stacked={false} className="mt-5 text-[2.4rem] sm:text-5xl" />
               <p className="mt-4 max-w-lg text-base leading-relaxed text-fog">
-                Envoyez-nous un message sur WhatsApp : nous faisons le point avec vous et vous indiquons comment démarrer.
+                Créez votre compte, payez le premier mois par Wave ou Orange Money, et accédez aux vidéos pendant{" "}
+                {ACCESS_DAYS} jours. Chaque renouvellement débloque le mois suivant, sur {PROGRAMME_MONTHS} mois.
               </p>
             </div>
             <div className="lg:col-span-5 lg:text-right">
               <p className="text-[0.66rem] font-semibold tracking-[0.24em] text-purple uppercase">Tarif du programme</p>
               <p className="mt-2 text-5xl font-bold tracking-tight">{price}</p>
+              <p className="mt-1 text-sm text-fog">par mois, pendant {PROGRAMME_MONTHS} mois</p>
               <div className="mt-6">
-                <Button href={signUp}>S’inscrire sur WhatsApp</Button>
+                <Button href={signUp}>S’inscrire au programme</Button>
               </div>
             </div>
           </div>
@@ -196,7 +193,7 @@ export function ProgrammeDetail({ item, page }: { item: Programme; page: Program
                     <div className="flex flex-1 items-center justify-between gap-3 p-4">
                       <div>
                         <h3 className="font-semibold text-ink">{p.title}</h3>
-                        <p className="text-sm text-purple-deep">{price}</p>
+                        <p className="text-sm text-purple-deep">{price} / mois</p>
                       </div>
                       <Arrow className="text-ink" />
                     </div>

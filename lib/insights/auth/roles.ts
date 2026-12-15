@@ -1,7 +1,8 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
-export type Role = "coach" | "client";
+/** "member": online programme member (lib/programmes). */
+export type Role = "coach" | "client" | "member";
 
 /**
  * Stores the role in the user's app_metadata. It travels in the signed JWT,

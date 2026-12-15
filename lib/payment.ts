@@ -4,6 +4,7 @@
  * confirms reception in the dashboard.
  */
 import type { PaymentMethod } from "@/lib/insights/types";
+import { consultations } from "@/lib/site";
 
 /** Number that receives Wave and Orange Money payments. */
 export const PAYMENT_NUMBER = { label: "+221 77 820 84 21", digits: "+221778208421", local: "77 820 84 21" };
@@ -33,3 +34,7 @@ export const PAYMENT_METHODS: { id: PaymentMethod; label: string; steps: string[
 
 export const isPaymentMethod = (v: string): v is PaymentMethod => v === "wave" || v === "orange_money";
 export const paymentLabel = (m: PaymentMethod | null) => PAYMENT_METHODS.find((p) => p.id === m)?.label ?? "";
+
+/** Price in FCFA of a consultation booked online, from its type (its title on the site). */
+export const consultationPrice = (type: string): number | null =>
+  consultations.find((c) => c.title === type)?.price ?? null;

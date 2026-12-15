@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ConsultationsBoard } from "@/components/insights/consultations/ConsultationsBoard";
 import { PageHeader, PageSkeleton } from "@/components/insights/ui";
-import { requireCoach } from "@/lib/insights/auth/dal";
+import { requireAdmin } from "@/lib/insights/auth/access";
 import { formatDayMonth, formatWeekday, todayISO } from "@/lib/insights/domain/dates";
+import { consultationPrice } from "@/lib/payment";
+import { dossierSummaries } from "@/lib/insights/services/dossiers";
 import { CONSULTATION_TYPES } from "@/lib/insights/services/validation";
 import { fullName, listClientSummaries, listCoaches, listConsultations } from "@/lib/insights/services/queries";
 
@@ -21,11 +23,13 @@ export default function ConsultationsPage() {
 }
 
 async function Board() {
-  await requireCoach();
-  const [consultations, coaches, clients] = await Promise.all([
+  // Consultations are for admins only.
+  await requireAdmin();
+  const [consultations, coaches, clients, dossiers] = await Promise.all([
     listConsultations(),
     listCoaches(),
     listClientSummaries({ filter: "all" }),
+    dossierSummaries(),
   ]);
   return (
     <ConsultationsBoard
@@ -49,6 +53,9 @@ async function Board() {
         paymentStatus: c.paymentStatus ?? "none",
         paymentMethod: c.paymentMethod ?? null,
         paymentReference: c.paymentReference ?? null,
+        paymentAmountReceived: c.paymentAmountReceived ?? null,
+        price: consultationPrice(c.type),
+        dossier: dossiers.has(c.id) ? { status: dossiers.get(c.id)!.status, sentAt: dossiers.get(c.id)!.sentAt } : null,
       }))}
     />
   );

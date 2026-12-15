@@ -21,7 +21,12 @@ const DOT: Record<NotificationKind, string> = {
   pack_urgent: "bg-in-urgent",
   pack_completed: "bg-in-done",
   booking_cancelled: "bg-in-accent",
+  low_rating: "bg-in-urgent",
+  recap_to_sign: "bg-in-accent",
 };
+
+/** Alerts about how many sessions are left: the only ones where `remaining` counts sessions. */
+const PACK_KINDS = new Set<NotificationKind>(["pack_warning", "pack_urgent", "pack_completed"]);
 
 export default function NotificationsPage({ searchParams }: PageProps<"/insights/notifications">) {
   return (
@@ -32,10 +37,10 @@ export default function NotificationsPage({ searchParams }: PageProps<"/insights
 }
 
 async function Notifications({ searchParams }: { searchParams: PageProps<"/insights/notifications">["searchParams"] }) {
-  await requireCoach();
+  const coach = await requireCoach();
   const sp = await searchParams;
   const onlyUnread = sp.vue === "non-lues";
-  const all = await listNotifications();
+  const all = await listNotifications(coach);
   const unread = all.filter((n) => !n.readAt).length;
   const list = onlyUnread ? all.filter((n) => !n.readAt) : all;
 
@@ -94,7 +99,9 @@ async function Notifications({ searchParams }: { searchParams: PageProps<"/insig
                       <p className="text-sm font-semibold">{title}</p>
                       <p className="mt-1 text-sm text-in-muted">{body}</p>
                       <p className="mt-1 text-xs text-in-faint">
-                        {formatRelative(n.createdAt)} · {n.remaining} séance{n.remaining > 1 ? "s" : ""} restante{n.remaining > 1 ? "s" : ""} sur {n.total}
+                        {formatRelative(n.createdAt)}
+                        {PACK_KINDS.has(n.kind) &&
+                          ` · ${n.remaining} séance${n.remaining > 1 ? "s" : ""} restante${n.remaining > 1 ? "s" : ""} sur ${n.total}`}
                         {n.readAt && " · lue"}
                       </p>
                     </div>

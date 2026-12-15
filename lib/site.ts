@@ -49,6 +49,8 @@ export const routes = {
   login: "/connexion",
   /** Client login for the client space (progress, sessions, bookings). */
   clientLogin: "/espace-client/connexion",
+  /** Login of online programme members (videos and monthly access). */
+  memberLogin: "/mon-programme/connexion",
   consultation: (slug: string) => `/consultations/${slug}`,
   programme: (slug: string) => `/cours-en-ligne/${slug}`,
   shopCategory: (slug: string) => `/boutique/${slug}`,

@@ -27,12 +27,13 @@ export const getAuthUser = cache(async (): Promise<{ id: string; email: string }
 });
 
 /** The coach behind a Supabase user. Links the account on first sign in by e-mail. */
+/** Coaches whose access an admin turned off are refused, like unknown users. */
 export async function coachForUser(user: { id: string; email: string }): Promise<Coach | null> {
   const linked = await repo.coaches.findByUserId(user.id);
-  if (linked) return linked;
+  if (linked) return linked.active ? linked : null;
   if (!user.email) return null;
   const byEmail = await repo.coaches.findByEmail(user.email);
-  if (!byEmail || byEmail.userId) return null;
+  if (!byEmail || byEmail.userId || !byEmail.active) return null;
   return repo.coaches.update(byEmail.id, { userId: user.id });
 }
 

@@ -18,10 +18,13 @@ export function AppShell({
   dateLabel,
   notifications,
   unread,
+  isAdmin,
   prefs,
   children,
 }: {
   coach: TopbarCoach;
+  /** Admins see the consultations and coaches pages. */
+  isAdmin: boolean;
   dateLabel: string;
   notifications: TopbarNotification[];
   unread: number;
@@ -64,6 +67,7 @@ export function AppShell({
       <Toaster>
         <Sidebar
           unread={unread}
+          isAdmin={isAdmin}
           mobileOpen={mobileOpen}
           onMobileClose={closeMobile}
         />

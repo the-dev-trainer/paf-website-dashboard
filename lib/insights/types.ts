@@ -19,6 +19,14 @@ export type Coach = {
   email: string | null;
   /** Public path of the profile picture, if any. */
   avatar: string | null;
+  /**
+   * Admins (Coach Alioune, Coach Aroua) see everything and manage coaches.
+   * Other coaches only see their own clients, never the consultations nor
+   * the clients' ratings and feedback (except in the recaps they sign).
+   */
+  isAdmin: boolean;
+  /** The coach can sign in only while this is true. */
+  active: boolean;
 };
 
 export type ClientStatus = "active" | "inactive";
@@ -50,6 +58,10 @@ export type ClientPack = {
   startDate: string;
   expiresAt: string | null;
   status: PackStatus;
+  /** End-of-pack recap: signed by the client first, then by their coach. */
+  recapClientSignedAt: string | null;
+  recapCoachId: ID | null;
+  recapCoachSignedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -70,6 +82,20 @@ export type TrainingSession = {
   voidReason: string | null;
   /** One-time key sent with the confirmation, so a repeated submit is ignored. */
   requestId: string;
+  /**
+   * Client's answers, filled in by the coach when recording (null on older
+   * sessions), then confirmed or corrected by the client when they sign.
+   */
+  feedbackExperience: string | null;
+  feedbackDiscomfort: string | null;
+  /** Client's rating of the coach, 1 to 10: see `ratingLevel`. */
+  feedbackRating: number | null;
+  /** The rating as the coach entered it, kept to compare with the signed one. */
+  feedbackRatingByCoach: number | null;
+  /** When the client signed the feedback from their space; locked from then on. */
+  clientSignedAt: string | null;
+  /** The client corrected the answers or the rating the coach entered. */
+  clientChangedFeedback: boolean;
 };
 
 export type BookingStatus = "scheduled" | "cancelled";
@@ -93,8 +119,11 @@ export type Booking = {
 
 export type ConsultationStatus = "scheduled" | "completed" | "cancelled";
 
-/** Online payment: see supabase/migrations/20261213160000_consultation_payment.sql. */
-export type PaymentStatus = "none" | "pending" | "submitted" | "paid";
+/**
+ * Online payment: see supabase/migrations/20261213160000_consultation_payment.sql
+ * and 20261215180000_consultation_payment_review.sql.
+ */
+export type PaymentStatus = "none" | "pending" | "submitted" | "paid" | "rejected" | "insufficient";
 export type PaymentMethod = "wave" | "orange_money";
 
 export type Consultation = {
@@ -111,13 +140,40 @@ export type Consultation = {
   paymentMethod: PaymentMethod | null;
   paymentReference: string | null;
   paidAt: string | null;
+  /** FCFA received so far, set when a payment is found insufficient. */
+  paymentAmountReceived?: number | null;
   /** Secret of the client's booking link (online bookings only). */
   accessToken: string | null;
   createdAt: string;
   updatedAt: string;
 };
 
-export type NotificationKind = "pack_warning" | "pack_urgent" | "pack_completed" | "booking_cancelled";
+export type DossierStatus = "draft" | "completed";
+
+/**
+ * The form filled in during a consultation (see lib/insights/dossier/schema.ts)
+ * and, once finalised, its compte rendu. One per consultation.
+ */
+export type ConsultationDossier = {
+  id: ID;
+  consultationId: ID;
+  clientId: ID | null;
+  kind: "dossier" | "suivi";
+  /** Field key -> answer: see lib/insights/dossier/schema.ts. */
+  answers: Record<string, string | string[]>;
+  status: DossierStatus;
+  completedAt: string | null;
+  completedBy: ID | null;
+  /** Last time the compte rendu was e-mailed, by whom and to which address. */
+  sentAt: string | null;
+  sentBy: ID | null;
+  sentTo: string | null;
+  createdBy: ID | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type NotificationKind = "pack_warning" | "pack_urgent" | "pack_completed" | "booking_cancelled" | "low_rating" | "recap_to_sign";
 
 export type Notification = {
   id: ID;
@@ -126,7 +182,11 @@ export type Notification = {
   packId: ID;
   remaining: number;
   total: number;
-  /** `${packId}:${remaining}` (one per pack and threshold) or `cancel:${bookingId}`. */
+  /**
+   * `${packId}:${remaining}` (one per pack and threshold), `cancel:${bookingId}`
+   * `rating:${sessionId}` or `recap:${packId}`. For `low_rating`, `remaining` holds the
+   * rating out of `total` (10).
+   */
   dedupeKey: string;
   createdAt: string;
   readAt: string | null;
@@ -143,7 +203,10 @@ export type ActivityType =
   | "consultation_updated"
   | "booking_created"
   | "booking_cancelled"
-  | "client_access_updated";
+  | "client_access_updated"
+  | "feedback_signed"
+  | "recap_signed"
+  | "coach_updated";
 
 export type ActivityEntry = {
   id: ID;

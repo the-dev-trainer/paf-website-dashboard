@@ -4,7 +4,8 @@ import { formatDate, isISODate, todayISO } from "../domain/dates";
 import { packProgress } from "../domain/packs";
 import type { Coach, Notification } from "../types";
 import { ServiceError } from "./errors";
-import { clientName, notifyThresholdCrossing } from "./notifications";
+import { validateFeedback, type FeedbackInput } from "./feedback";
+import { clientName, notifyLowRating, notifyThresholdCrossing } from "./notifications";
 
 export type RecordResult = {
   completed: number;
@@ -22,9 +23,16 @@ export type RecordResult = {
  */
 export async function recordSession(
   actor: Coach,
-  input: { clientId: string; packId: string; requestId: string; performedOn: string },
+  input: {
+    clientId: string;
+    packId: string;
+    requestId: string;
+    performedOn: string;
+    feedback: FeedbackInput;
+  },
 ): Promise<RecordResult> {
   if (!input.requestId || input.requestId.length < 8) throw new ServiceError("Demande invalide, rouvrez la confirmation.");
+  const feedback = validateFeedback(input.feedback);
   if (!isISODate(input.performedOn)) throw new ServiceError("Date de séance invalide.");
   if (input.performedOn > todayISO()) throw new ServiceError("Une séance ne peut pas être enregistrée dans le futur.");
 
@@ -46,7 +54,7 @@ export async function recordSession(
     if (input.performedOn < pack.startDate)
       throw new ServiceError(`La séance ne peut pas précéder le début du pack (${formatDate(pack.startDate)}).`);
 
-    await tx.sessions.create({
+    const session = await tx.sessions.create({
       clientId: client.id,
       packId: pack.id,
       coachId: actor.id,
@@ -56,6 +64,13 @@ export async function recordSession(
       voidedAt: null,
       voidReason: null,
       requestId: input.requestId,
+      feedbackExperience: feedback.experience,
+      feedbackDiscomfort: feedback.discomfort,
+      feedbackRating: feedback.rating,
+      feedbackRatingByCoach: feedback.rating,
+      // The client signs later, from their own space.
+      clientSignedAt: null,
+      clientChangedFeedback: false,
     });
     const completed = before.completed + 1;
     const remaining = before.remaining - 1;
@@ -64,10 +79,11 @@ export async function recordSession(
       type: "session_recorded",
       clientId: client.id,
       coachId: actor.id,
-      message: `Séance ${completed}/${pack.totalSessions} effectuée par ${clientName(client)}.`,
+      message: `Séance ${completed}/${pack.totalSessions} effectuée par ${clientName(client)} · note saisie : ${feedback.rating}/10, à signer par le client.`,
       createdAt: new Date().toISOString(),
     });
     const notification = await notifyThresholdCrossing(tx, pack, before.remaining, remaining);
+    await notifyLowRating(tx, session);
     return { completed, remaining, total: pack.totalSessions, notification, duplicate: false };
   });
 }
@@ -85,9 +101,13 @@ export async function voidSession(actor: Coach, input: { sessionId: string; reas
     const session = await tx.sessions.get(input.sessionId);
     if (!session) throw new ServiceError("Séance introuvable.");
     if (session.status === "voided") throw new ServiceError("Cette séance a déjà été annulée.");
+    if (session.clientSignedAt)
+      throw new ServiceError("Cette séance a été signée par le client : elle ne peut plus être annulée.");
     const pack = await tx.packs.get(session.packId);
     if (!pack || pack.status !== "active")
       throw new ServiceError("Seules les séances du pack en cours peuvent être corrigées.");
+    if (pack.recapClientSignedAt)
+      throw new ServiceError("Le client a signé le bilan de ce pack : ses séances ne peuvent plus être corrigées.");
     const client = await tx.clients.get(session.clientId);
 
     await tx.sessions.update(session.id, { status: "voided", voidedAt: new Date().toISOString(), voidReason: reason });

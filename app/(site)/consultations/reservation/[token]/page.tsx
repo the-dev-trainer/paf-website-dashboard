@@ -5,7 +5,7 @@ import { consultations, formatPrice, routes } from "@/lib/site";
 import { consultationPages } from "@/lib/consultation-pages";
 import { closing } from "@/lib/univers";
 import { SLOT_MINUTES, hhmm } from "@/lib/consultation-slots";
-import { paymentLabel } from "@/lib/payment";
+import { consultationPrice, paymentLabel } from "@/lib/payment";
 import { getPublicBooking, type PublicBookingView } from "@/lib/insights/services/public-booking";
 import { AutoRefresh, PaymentForm } from "@/components/consultations/PaymentClient";
 import { Button } from "@/components/ui/Button";
@@ -16,6 +16,10 @@ export const metadata: Metadata = {
   // Private link: keep it out of search engines.
   robots: { index: false, follow: false },
 };
+
+// Private, per-request page: the token is only known at request time, so the
+// site navbar (which reads the pathname) cannot be part of a prerendered shell.
+export const instant = false;
 
 export default function ReservationPage({ params }: PageProps<"/consultations/reservation/[token]">) {
   return (
@@ -114,6 +118,40 @@ function PaymentPanel({ booking, token, price }: { booking: PublicBookingView; t
       />
     );
 
+  if (booking.paymentStatus === "rejected")
+    return (
+      <>
+        <Status
+          tone="alert"
+          title="Paiement non reçu"
+          text={`Nous n’avons pas trouvé de paiement${booking.paymentReference ? ` avec la référence ${booking.paymentReference}` : ""}. Vérifiez la référence dans votre historique ${paymentLabel(booking.paymentMethod)}, ou envoyez ${price} puis saisissez la nouvelle référence ci-dessous.`}
+          actions={false}
+        />
+        <div className="mt-8 border-t border-line pt-6">
+          <PaymentForm token={token} price={price} initialMethod={booking.paymentMethod} />
+        </div>
+      </>
+    );
+
+  if (booking.paymentStatus === "insufficient") {
+    const total = consultationPrice(booking.type) ?? 0;
+    const received = booking.amountReceived ?? 0;
+    const rest = formatPrice(Math.max(total - received, 0));
+    return (
+      <>
+        <Status
+          tone="alert"
+          title="Paiement insuffisant"
+          text={`Nous avons reçu ${formatPrice(received)} sur ${price}. Envoyez les ${rest} restants, puis saisissez la référence de ce nouveau transfert ci-dessous.`}
+          actions={false}
+        />
+        <div className="mt-8 border-t border-line pt-6">
+          <PaymentForm token={token} price={rest} initialMethod={booking.paymentMethod} />
+        </div>
+      </>
+    );
+  }
+
   if (booking.paymentStatus === "submitted")
     return (
       <>
@@ -153,15 +191,36 @@ function PaymentPanel({ booking, token, price }: { booking: PublicBookingView; t
   );
 }
 
-function Status({ tone, title, text }: { tone: "ok" | "wait" | "neutral"; title: string; text: string }) {
+function Status({
+  tone,
+  title,
+  text,
+  actions = true,
+}: {
+  tone: "ok" | "wait" | "neutral" | "alert";
+  title: string;
+  text: string;
+  /** WhatsApp and "back to the site" buttons; off when a form follows. */
+  actions?: boolean;
+}) {
   const badge =
-    tone === "ok" ? "bg-emerald-500 text-white" : tone === "wait" ? "bg-violet-soft text-purple-deep" : "bg-mist text-steel";
+    tone === "ok"
+      ? "bg-emerald-500 text-white"
+      : tone === "wait"
+        ? "bg-violet-soft text-purple-deep"
+        : tone === "alert"
+          ? "bg-amber-100 text-amber-700"
+          : "bg-mist text-steel";
   return (
     <div role="status">
       <span className={`grid h-14 w-14 place-items-center rounded-full ${badge}`} aria-hidden="true">
         {tone === "ok" ? (
           <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.4">
             <path d="m5 12.5 4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : tone === "alert" ? (
+          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.4">
+            <path d="M12 7v6M12 17h.01" strokeLinecap="round" />
           </svg>
         ) : tone === "wait" ? (
           <svg viewBox="0 0 24 24" className="h-7 w-7 animate-spin [animation-duration:2.5s]" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -175,14 +234,16 @@ function Status({ tone, title, text }: { tone: "ok" | "wait" | "neutral"; title:
       </span>
       <h2 className="mt-6 text-2xl font-bold tracking-tight text-ink sm:text-3xl">{title}</h2>
       <p className="mt-3 max-w-xl text-base leading-relaxed text-steel">{text}</p>
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-        <Button href={closing.whatsapp} variant="dark">
-          Nous écrire sur WhatsApp
-        </Button>
-        <Button href={routes.home} variant="outline-dark">
-          Retour au site
-        </Button>
-      </div>
+      {actions && (
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <Button href={closing.whatsapp} variant="dark">
+            Nous écrire sur WhatsApp
+          </Button>
+          <Button href={routes.home} variant="outline-dark">
+            Retour au site
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

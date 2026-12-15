@@ -57,11 +57,15 @@ export default function ClientLoginPage({ searchParams }: PageProps<"/espace-cli
             <span className="text-sm font-semibold">Espace client</span>
           </div>
           <h2 className="text-[1.6rem] font-semibold tracking-[-0.015em]">Connexion</h2>
-          <p className="mt-1.5 mb-8 text-sm text-in-muted">Entrez l’e-mail et le mot de passe enregistrés par votre coach.</p>
+          <p className="mt-1.5 mb-8 text-sm text-in-muted">Pour les clients du centre : entrez l’e-mail et le mot de passe enregistrés par votre coach.</p>
           <RefusedNotice searchParams={searchParams} />
           <ClientLoginForm />
           <p className="mt-10 text-xs text-in-faint">
-            Vous êtes coach ?{" "}
+            Vous suivez un cours en ligne ?{" "}
+            <Link href="/mon-programme/connexion" className="font-medium text-in-muted underline-offset-4 hover:text-in-fg hover:underline">
+              Cours en ligne
+            </Link>
+            {" · "}
             <Link href="/connexion" className="font-medium text-in-muted underline-offset-4 hover:text-in-fg hover:underline">
               Espace coach
             </Link>

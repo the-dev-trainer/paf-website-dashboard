@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { SignFeedback } from "@/components/client-space/SignFeedback";
+import { PackRecap } from "@/components/insights/clients/PackRecap";
 import { UpcomingSessions } from "@/components/client-space/UpcomingSessions";
 import { IconAlert, IconCheck, IconLogout } from "@/components/insights/icons";
 import { Toaster } from "@/components/insights/Toaster";
@@ -48,7 +50,9 @@ async function ClientSpace() {
   const me = await requireClient();
   const data = await getClientSpace(me.id);
   if (!data) notFound();
-  const { client, coach, pack, progress, expired, sessions, upcoming, cancelled, cancellations } = data;
+  const { client, coach, pack, progress, expired, sessions, upcoming, cancelled, cancellations, toSign, recaps } = data;
+  const recapsToSign = recaps.filter((r) => r.status === "client");
+  const signedRecaps = recaps.filter((r) => r.status === "coach" || r.status === "done");
   const today = todayISO();
 
   return (
@@ -131,6 +135,27 @@ async function ClientSpace() {
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="min-w-0 space-y-6">
+            {/* Feedback to sign */}
+            {toSign.length > 0 && (
+              <Panel
+                title="Votre avis sur vos séances"
+                action={<Pill tone="warn">{toSign.length} à signer</Pill>}
+              >
+                <SignFeedback sessions={toSign} />
+              </Panel>
+            )}
+
+            {/* End-of-pack recap to sign */}
+            {recapsToSign.map((r) => (
+              <section key={r.packId} id={`bilan-${r.packId}`} className="rounded-xl border border-in-accent/40 bg-in-surface p-5 sm:p-6">
+                <p className="mb-1 text-[0.8rem] font-medium text-in-accent-text">Votre pack est terminé, bravo !</p>
+                <p className="mb-5 text-sm text-in-muted">
+                  Voici le bilan de votre travail. Vérifiez-le puis signez-le : votre coach le signera ensuite.
+                </p>
+                <PackRecap recap={r} coachName={coach?.name ?? "coach"} audience="client" signAs="client" />
+              </section>
+            ))}
+
             {/* Progress */}
             {pack && progress ? (
               <section className="rounded-xl border border-in-border bg-in-surface">
@@ -200,6 +225,27 @@ async function ClientSpace() {
                 />
               </Panel>
             )}
+            {signedRecaps.length > 0 && (
+              <Panel title="Mes bilans">
+                <ul className="divide-y divide-in-border">
+                  {signedRecaps.map((r) => (
+                    <li key={r.packId} className="px-5 py-3">
+                      <details>
+                        <summary className="cursor-pointer text-sm font-medium select-none">
+                          {r.label}
+                          <span className="ml-2 text-xs font-normal text-in-muted">
+                            {r.status === "done" ? "signé par vous et votre coach" : "en attente de votre coach"}
+                          </span>
+                        </summary>
+                        <div className="mt-4">
+                          <PackRecap recap={r} coachName={coach?.name ?? "coach"} audience="client" signAs={null} />
+                        </div>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            )}
           </div>
 
           <aside className="space-y-6">
@@ -210,7 +256,10 @@ async function ClientSpace() {
                 <ol className="divide-y divide-in-border">
                   {sessions.map((s, i) => (
                     <li key={s.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm">
-                      <span>{formatDate(s.performedOn)}</span>
+                      <span className="flex items-center gap-1.5">
+                        {formatDate(s.performedOn)}
+                        {s.signed && <IconCheck className="h-3.5 w-3.5 text-in-ok" aria-label="Avis signé" />}
+                      </span>
                       <span className="text-xs text-in-faint tabular-nums">
                         {sessions.length - i}/{progress?.total}
                       </span>

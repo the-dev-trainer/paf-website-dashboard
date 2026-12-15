@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { wrongDoorMessage } from "@/lib/auth/account-kind";
 import { coachForUser } from "@/lib/insights/auth/dal";
 import { setRole } from "@/lib/insights/auth/roles";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -31,8 +32,9 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
 
   const coach = await coachForUser({ id: data.user.id, email: (data.user.email ?? email).toLowerCase() });
   if (!coach) {
+    const other = await wrongDoorMessage(data.user.id, "coach");
     await supabase.auth.signOut();
-    return { status: "error", message: "Ce compte n’a pas accès à PAF Insights.", email };
+    return { status: "error", message: other ?? "Ce compte n’a pas accès à PAF Insights.", email };
   }
   if (data.user.app_metadata?.role !== "coach") {
     await setRole(data.user.id, "coach");

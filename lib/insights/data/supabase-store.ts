@@ -2,7 +2,17 @@ import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { ServiceError } from "../services/errors";
-import type { ActivityEntry, Booking, Client, ClientPack, Coach, Consultation, Notification, TrainingSession } from "../types";
+import type {
+  ActivityEntry,
+  Booking,
+  Client,
+  ClientPack,
+  Coach,
+  Consultation,
+  ConsultationDossier,
+  Notification,
+  TrainingSession,
+} from "../types";
 import type { InsightsRepository } from "./repository";
 
 /**
@@ -30,6 +40,10 @@ function fromRow<T>(row: Row): T {
 function fail(error: PostgrestError): never {
   if (error.message.includes("pack_full"))
     throw new ServiceError("Ce pack est terminé : toutes les séances ont déjà été effectuées.");
+  if (error.message.includes("pack_recap_signed"))
+    throw new ServiceError("Le bilan de ce pack a été signé par le client : le pack ne peut plus être modifié.");
+  if (error.message.includes("session_signed"))
+    throw new ServiceError("Cette séance a été signée par le client : elle ne peut plus être modifiée.");
   if (error.message.includes("cancel_limit"))
     throw new ServiceError("Vous avez déjà annulé 2 séances sur ce pack : vous ne pouvez plus annuler. Contactez votre coach si besoin.");
   if (error.code === "23505") {
@@ -39,6 +53,13 @@ function fail(error: PostgrestError): never {
     if (error.message.includes("request_id")) throw new ServiceError("Cette séance était déjà enregistrée.");
     if (error.message.includes("consultations_one_per_slot"))
       throw new ServiceError("Ce créneau vient d’être réservé. Choisissez un autre horaire.");
+  }
+  // A value a newer migration allows (e.g. payment status "rejected").
+  if (error.code === "23514" && error.message.includes("payment_status_check"))
+    throw new ServiceError("La base de données n’est pas à jour : exécutez la dernière migration Supabase.");
+  if (error.code === "42703" || error.code === "PGRST204" || error.code === "42P01" || error.code === "PGRST205") {
+    console.error("[Supabase] Missing column or table: run the latest migration in supabase/migrations.", error);
+    throw new ServiceError("La base de données n’est pas à jour : exécutez la dernière migration Supabase.");
   }
   console.error("[Supabase]", error);
   throw new Error(`Supabase: ${error.message}`);
@@ -97,16 +118,59 @@ const sessions = table<TrainingSession>("training_sessions");
 const bookings = table<Booking>("bookings");
 const consultations = table<Consultation>("consultations");
 const notifications = table<Notification>("notifications");
+const dossiers = table<ConsultationDossier>("consultation_dossiers");
 const activity = table<ActivityEntry>("activity_log", { column: "created_at", ascending: false });
+
+/**
+ * Feedback columns come from a later migration: give them their empty value
+ * when a row lacks them, so pages never see `undefined` instead of `null`.
+ */
+const withFeedbackDefaults = (s: TrainingSession): TrainingSession => ({
+  ...s,
+  feedbackExperience: s.feedbackExperience ?? null,
+  feedbackDiscomfort: s.feedbackDiscomfort ?? null,
+  feedbackRating: s.feedbackRating ?? null,
+  feedbackRatingByCoach: s.feedbackRatingByCoach ?? null,
+  clientSignedAt: s.clientSignedAt ?? null,
+  clientChangedFeedback: s.clientChangedFeedback ?? false,
+});
+const orNull = (s: TrainingSession | null) => (s ? withFeedbackDefaults(s) : null);
+
+/** Same for the admin/active flags of coaches and the recap fields of packs. */
+const withCoachDefaults = (c: Coach): Coach => ({ ...c, isAdmin: c.isAdmin ?? false, active: c.active ?? true });
+const withPackDefaults = (p: ClientPack): ClientPack => ({
+  ...p,
+  recapClientSignedAt: p.recapClientSignedAt ?? null,
+  recapCoachId: p.recapCoachId ?? null,
+  recapCoachSignedAt: p.recapCoachSignedAt ?? null,
+});
+/** Applies `fix` to everything a table's methods return. */
+function normalized<T>(t: ReturnType<typeof table<T>>, fix: (row: T) => T) {
+  const one = (r: T | null) => (r ? fix(r) : null);
+  return {
+    list: async () => (await t.list()).map(fix),
+    get: async (id: string) => one(await t.get(id)),
+    create: async (data: Omit<T, "id">) => fix(await t.create(data)),
+    update: async (id: string, patch: Partial<Omit<T, "id">>) => fix(await t.update(id, patch)),
+    findBy: async (column: string, value: string, opts?: { ilike?: boolean }) => one(await t.findBy(column, value, opts)),
+    where: async (filter: Record<string, string | undefined>) => (await t.where(filter)).map(fix),
+  };
+}
 
 /** The base CRUD methods of a table (without the internal query helpers). */
 const strip = <T>(t: ReturnType<typeof table<T>>) => ({ list: t.list, get: t.get, create: t.create, update: t.update });
 
+const coachesN = normalized(coaches, withCoachDefaults);
+const packsN = normalized(packs, withPackDefaults);
+
 export const supabaseRepository: InsightsRepository = {
   coaches: {
-    ...strip(coaches),
-    findByEmail: (email) => coaches.findBy("email", email.trim(), { ilike: true }),
-    findByUserId: (userId) => coaches.findBy("user_id", userId),
+    list: coachesN.list,
+    get: coachesN.get,
+    create: coachesN.create,
+    update: coachesN.update,
+    findByEmail: (email) => coachesN.findBy("email", email.trim(), { ilike: true }),
+    findByUserId: (userId) => coachesN.findBy("user_id", userId),
   },
   clients: {
     ...strip(clients),
@@ -114,13 +178,18 @@ export const supabaseRepository: InsightsRepository = {
     findByUserId: (userId) => clients.findBy("user_id", userId),
   },
   packs: {
-    ...strip(packs),
-    listByClient: (clientId) => packs.where({ clientId }),
+    list: packsN.list,
+    get: packsN.get,
+    create: packsN.create,
+    update: packsN.update,
+    listByClient: (clientId) => packsN.where({ clientId }),
   },
   sessions: {
-    ...strip(sessions),
-    list: (filter = {}) => sessions.where(filter),
-    findByRequestId: (requestId) => sessions.findBy("request_id", requestId),
+    get: async (id) => orNull(await sessions.get(id)),
+    create: async (data) => withFeedbackDefaults(await sessions.create(data)),
+    update: async (id, patch) => withFeedbackDefaults(await sessions.update(id, patch)),
+    list: async (filter = {}) => (await sessions.where(filter)).map(withFeedbackDefaults),
+    findByRequestId: async (requestId) => orNull(await sessions.findBy("request_id", requestId)),
   },
   bookings: {
     ...strip(bookings),
@@ -129,6 +198,11 @@ export const supabaseRepository: InsightsRepository = {
   consultations: {
     ...strip(consultations),
     findByAccessToken: (token) => consultations.findBy("access_token", token),
+  },
+  dossiers: {
+    ...strip(dossiers),
+    list: (filter = {}) => dossiers.where(filter),
+    findByConsultation: (consultationId) => dossiers.findBy("consultation_id", consultationId),
   },
   notifications: {
     ...strip(notifications),

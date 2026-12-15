@@ -5,16 +5,19 @@ import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import {
   saveConsultationAction,
-  setConsultationPaidAction,
+  reviewConsultationPaymentAction,
   setConsultationStatusAction,
+  startConsultationAction,
   type FormState,
 } from "@/app/(insights)/insights/actions";
 import type { ConsultationStatus, PaymentMethod, PaymentStatus } from "@/lib/insights/types";
 import { paymentLabel } from "@/lib/payment";
+import { formatPrice } from "@/lib/site";
 import { Dialog } from "../Dialog";
 import { IconCalendar, IconCheck, IconClose, IconEdit, IconPlus, IconUndo } from "../icons";
 import { btn, EmptyState, Field, inputCls, Pill } from "../ui";
 import { useToast } from "../Toaster";
+import { StartDossierButton } from "../dossier/ReportActions";
 
 export type ConsultationRow = {
   id: string;
@@ -32,6 +35,12 @@ export type ConsultationRow = {
   paymentStatus: PaymentStatus;
   paymentMethod: PaymentMethod | null;
   paymentReference: string | null;
+  /** FCFA received so far (set with "Paiement insuffisant"). */
+  paymentAmountReceived: number | null;
+  /** Price of the consultation in FCFA, for online bookings. */
+  price: number | null;
+  /** The consultation form and its compte rendu, if started. */
+  dossier: { status: "draft" | "completed"; sentAt: string | null } | null;
 };
 
 const TABS = [
@@ -46,7 +55,37 @@ const PAYMENT: Record<Exclude<PaymentStatus, "none">, { label: string; tone: "ok
   pending: { label: "Paiement en attente", tone: "urgent" },
   submitted: { label: "Paiement à vérifier", tone: "warn" },
   paid: { label: "Payé", tone: "ok" },
+  rejected: { label: "Paiement non reçu", tone: "urgent" },
+  insufficient: { label: "Paiement insuffisant", tone: "warn" },
 };
+
+/** Payments a coach still has to answer (or may answer again after a new reference). */
+const TO_REVIEW: PaymentStatus[] = ["pending", "submitted", "rejected", "insufficient"];
+
+/** Commencer la consultation (opens its form) → Continuer → Compte rendu (sent or not). */
+function DossierLink({ row: r }: { row: ConsultationRow }) {
+  const base = `/insights/consultations/${r.id}`;
+  if (!r.dossier)
+    return (
+      <StartDossierButton consultationId={r.id} href={`${base}/dossier`} label="Commencer la consultation" size="sm" variant="secondary" />
+    );
+  if (r.dossier.status === "draft")
+    return (
+      <Link href={`${base}/dossier`} className={btn("secondary", "sm")}>
+        Continuer le dossier
+      </Link>
+    );
+  return (
+    <>
+      <Pill tone={r.dossier.sentAt ? "ok" : "warn"}>{r.dossier.sentAt ? "Compte rendu envoyé" : "Compte rendu à envoyer"}</Pill>
+      <Link href={`${base}/compte-rendu`} className={btn("secondary", "sm")}>
+        Compte rendu
+      </Link>
+    </>
+  );
+}
+
+type Editing = ConsultationRow | "new" | "start" | null;
 
 const STATUS: Record<ConsultationStatus, { label: string; tone: "ok" | "neutral" | "done" }> = {
   scheduled: { label: "Planifiée", tone: "done" },
@@ -72,13 +111,13 @@ export function ConsultationsBoard({
   const pathname = usePathname();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>("upcoming");
-  // Opened directly from "Planifier une consultation" on the overview.
-  const [editing, setEditing] = useState<ConsultationRow | "new" | null>(() => (params.has("nouvelle") ? "new" : null));
+  // Opened directly from "Planifier" / "Commencer une consultation" on the overview.
+  const [editing, setEditing] = useState<Editing>(() => (params.has("commencer") ? "start" : params.has("nouvelle") ? "new" : null));
   const [busy, startTransition] = useTransition();
 
   // Clean the URL so a refresh does not reopen the form.
   useEffect(() => {
-    if (params.has("nouvelle")) router.replace(pathname, { scroll: false });
+    if (params.has("nouvelle") || params.has("commencer")) router.replace(pathname, { scroll: false });
   }, [params, router, pathname]);
 
   const isPast = (r: ConsultationRow) => r.date < today || r.status === "completed";
@@ -103,18 +142,29 @@ export function ConsultationsBoard({
   const setStatus = (r: ConsultationRow, status: ConsultationStatus, message: string) =>
     startTransition(async () => {
       const res = await setConsultationStatusAction(r.id, status);
-      if (res.ok) toast({ tone: "success", title: message, body: `${r.clientName}, ${r.dateLabel}` });
-      else toast({ tone: "error", title: "Action impossible", body: res.message });
-    });
-
-  const setPaid = (r: ConsultationRow, paid: boolean) =>
-    startTransition(async () => {
-      const res = await setConsultationPaidAction(r.id, paid);
       if (res.ok)
         toast({
           tone: "success",
-          title: paid ? "Paiement confirmé" : "Paiement remis en attente",
-          body: paid ? `${r.clientName} voit maintenant « Paiement réussi ».` : `${r.clientName}, ${r.dateLabel}`,
+          title: message,
+          body: `${r.clientName}, ${r.dateLabel}`,
+        });
+      else toast({ tone: "error", title: "Action impossible", body: res.message });
+    });
+
+  const [insufficient, setInsufficient] = useState<ConsultationRow | null>(null);
+  const review = (r: ConsultationRow, decision: "paid" | "rejected" | "undo") =>
+    startTransition(async () => {
+      const res = await reviewConsultationPaymentAction(r.id, decision);
+      if (res.ok)
+        toast({
+          tone: "success",
+          title: decision === "paid" ? "Paiement accepté" : decision === "rejected" ? "Paiement marqué non reçu" : "Paiement remis à vérifier",
+          body:
+            decision === "paid"
+              ? `${r.clientName} voit maintenant « Paiement réussi ».`
+              : decision === "rejected"
+                ? `${r.clientName} est invité à vérifier son paiement et à renvoyer une référence.`
+                : `${r.clientName}, ${r.dateLabel}`,
         });
       else toast({ tone: "error", title: "Action impossible", body: res.message });
     });
@@ -140,10 +190,16 @@ export function ConsultationsBoard({
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => setEditing("new")} className={btn("primary", "sm")}>
-            <IconPlus className="h-4 w-4" />
-            Planifier une consultation
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setEditing("new")} className={btn("secondary", "sm")}>
+              <IconCalendar className="h-4 w-4" />
+              Planifier une consultation
+            </button>
+            <button type="button" onClick={() => setEditing("start")} className={btn("primary", "sm")}>
+              <IconPlus className="h-4 w-4" />
+              Commencer une consultation
+            </button>
+          </div>
         </div>
 
         {filtered.length === 0 ? (
@@ -183,10 +239,17 @@ export function ConsultationsBoard({
                         {paymentLabel(r.paymentMethod)}
                         {r.paymentReference ? (
                           <>
-                            {" "}· réf. <span className="font-medium text-in-fg select-all">{r.paymentReference}</span>
+                            {" "}
+                            · réf. <span className="font-medium text-in-fg select-all">{r.paymentReference}</span>
                           </>
                         ) : (
                           " · référence pas encore envoyée"
+                        )}
+                        {r.paymentStatus === "insufficient" && r.price !== null && (
+                          <span className="text-in-warn">
+                            {" "}
+                            · {formatPrice(r.paymentAmountReceived ?? 0)} reçus sur {formatPrice(r.price)}
+                          </span>
                         )}
                       </p>
                     )}
@@ -197,37 +260,71 @@ export function ConsultationsBoard({
                     <Pill tone={PAYMENT[r.paymentStatus].tone}>{PAYMENT[r.paymentStatus].label}</Pill>
                   )}
                   <Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill>
-                  {(r.paymentStatus === "pending" || r.paymentStatus === "submitted") && r.status !== "cancelled" && (
-                    <button type="button" disabled={busy} onClick={() => setPaid(r, true)} className={btn("primary", "sm")}>
-                      <IconCheck className="h-4 w-4" />
-                      Paiement reçu
-                    </button>
+                  {TO_REVIEW.includes(r.paymentStatus) && r.status !== "cancelled" && (
+                    <>
+                      <button type="button" disabled={busy} onClick={() => review(r, "paid")} className={btn("primary", "sm")}>
+                        <IconCheck className="h-4 w-4" />
+                        Paiement reçu
+                      </button>
+                      {r.paymentStatus !== "rejected" && (
+                        <button type="button" disabled={busy} onClick={() => review(r, "rejected")} className={btn("ghost", "sm")}>
+                          <IconClose className="h-4 w-4" />
+                          Non reçu
+                        </button>
+                      )}
+                      {r.price !== null && (
+                        <button type="button" disabled={busy} onClick={() => setInsufficient(r)} className={btn("ghost", "sm")}>
+                          Insuffisant
+                        </button>
+                      )}
+                    </>
                   )}
-                  {r.paymentStatus === "paid" && (
-                    <button type="button" disabled={busy} onClick={() => setPaid(r, false)} className={btn("ghost", "sm")}>
+                  {(r.paymentStatus === "paid" || r.paymentStatus === "rejected" || r.paymentStatus === "insufficient") && (
+                    <button type="button" disabled={busy} onClick={() => review(r, "undo")} className={btn("ghost", "sm")}>
                       <IconUndo className="h-4 w-4" />
-                      Annuler le paiement
+                      {r.paymentStatus === "paid" ? "Annuler le paiement" : "Remettre à vérifier"}
                     </button>
                   )}
                   {r.status === "scheduled" && (
                     <>
-                      <button type="button" disabled={busy} onClick={() => setStatus(r, "completed", "Consultation effectuée")} className={btn("ghost", "sm")}>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setStatus(r, "completed", "Consultation effectuée")}
+                        className={btn("ghost", "sm")}
+                      >
                         <IconCheck className="h-4 w-4" />
                         Effectuée
                       </button>
-                      <button type="button" disabled={busy} onClick={() => setStatus(r, "cancelled", "Consultation annulée")} className={btn("ghost", "sm")}>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setStatus(r, "cancelled", "Consultation annulée")}
+                        className={btn("ghost", "sm")}
+                      >
                         <IconClose className="h-4 w-4" />
                         Annuler
                       </button>
                     </>
                   )}
                   {r.status === "cancelled" && (
-                    <button type="button" disabled={busy} onClick={() => setStatus(r, "scheduled", "Consultation replanifiée")} className={btn("ghost", "sm")}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setStatus(r, "scheduled", "Consultation replanifiée")}
+                      className={btn("ghost", "sm")}
+                    >
                       <IconUndo className="h-4 w-4" />
                       Rétablir
                     </button>
                   )}
-                  <button type="button" onClick={() => setEditing(r)} aria-label={`Modifier la consultation de ${r.clientName}`} className={btn("ghost", "sm")}>
+                  {r.status !== "cancelled" && <DossierLink row={r} />}
+                  <button
+                    type="button"
+                    onClick={() => setEditing(r)}
+                    aria-label={`Modifier la consultation de ${r.clientName}`}
+                    className={btn("ghost", "sm")}
+                  >
                     <IconEdit className="h-4 w-4" />
                     <span className="sm:sr-only">Modifier</span>
                   </button>
@@ -238,8 +335,10 @@ export function ConsultationsBoard({
         )}
       </section>
 
+      <InsufficientDialog key={insufficient?.id ?? "closed"} row={insufficient} onClose={() => setInsufficient(null)} />
+
       <ConsultationDialog
-        key={editing === "new" ? "new" : (editing?.id ?? "closed")}
+        key={typeof editing === "string" ? editing : (editing?.id ?? "closed")}
         editing={editing}
         onClose={() => setEditing(null)}
         today={today}
@@ -259,7 +358,7 @@ function ConsultationDialog({
   clients,
   professionals,
 }: {
-  editing: ConsultationRow | "new" | null;
+  editing: Editing;
   onClose: () => void;
   today: string;
   types: readonly string[];
@@ -267,11 +366,18 @@ function ConsultationDialog({
   professionals: { id: string; name: string }[];
 }) {
   const toast = useToast();
-  const row = editing && editing !== "new" ? editing : null;
+  const row = typeof editing === "object" ? editing : null;
+  // "Commencer": the consultation happens now, so no date or time to choose;
+  // on success the server action opens its form.
+  const starting = editing === "start";
   const [state, action, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
+    if (starting) return startConsultationAction(prev, fd);
     const result = await saveConsultationAction(row?.id ?? null, prev, fd);
     if (result.ok) {
-      toast({ tone: "success", title: result.message ?? "Consultation enregistrée." });
+      toast({
+        tone: "success",
+        title: result.message ?? "Consultation enregistrée.",
+      });
       onClose();
     }
     return result;
@@ -284,7 +390,7 @@ function ConsultationDialog({
       open={!!editing}
       onClose={() => !pending && onClose()}
       wide
-      title={row ? "Modifier la consultation" : "Planifier une consultation"}
+      title={row ? "Modifier la consultation" : starting ? "Commencer une consultation" : "Planifier une consultation"}
     >
       <form action={action} noValidate className="space-y-5">
         <div className="grid gap-5 sm:grid-cols-2">
@@ -302,7 +408,13 @@ function ConsultationDialog({
             <div className="hidden sm:block" />
           ) : (
             <Field label="Nom de la personne" htmlFor="c-name" error={e.clientName}>
-              <input id="c-name" name="clientName" defaultValue={row && !row.clientId ? row.clientName : ""} className={inputCls} aria-invalid={!!e.clientName || undefined} />
+              <input
+                id="c-name"
+                name="clientName"
+                defaultValue={row && !row.clientId ? row.clientName : ""}
+                className={inputCls}
+                aria-invalid={!!e.clientName || undefined}
+              />
             </Field>
           )}
           <Field label="Type" htmlFor="c-type" error={e.type}>
@@ -321,12 +433,31 @@ function ConsultationDialog({
               ))}
             </select>
           </Field>
-          <Field label="Date" htmlFor="c-date" error={e.date}>
-            <input id="c-date" name="date" type="date" defaultValue={row?.date ?? today} className={inputCls} aria-invalid={!!e.date || undefined} />
-          </Field>
-          <Field label="Heure" htmlFor="c-time" error={e.time}>
-            <input id="c-time" name="time" type="time" step={900} defaultValue={row?.time ?? "10:00"} className={inputCls} aria-invalid={!!e.time || undefined} />
-          </Field>
+          {!starting && (
+            <>
+              <Field label="Date" htmlFor="c-date" error={e.date}>
+                <input
+                  id="c-date"
+                  name="date"
+                  type="date"
+                  defaultValue={row?.date ?? today}
+                  className={inputCls}
+                  aria-invalid={!!e.date || undefined}
+                />
+              </Field>
+              <Field label="Heure" htmlFor="c-time" error={e.time}>
+                <input
+                  id="c-time"
+                  name="time"
+                  type="time"
+                  step={900}
+                  defaultValue={row?.time ?? "10:00"}
+                  className={inputCls}
+                  aria-invalid={!!e.time || undefined}
+                />
+              </Field>
+            </>
+          )}
           {row && (
             <Field label="Statut" htmlFor="c-status">
               <select id="c-status" name="status" defaultValue={row.status} className={inputCls}>
@@ -350,7 +481,82 @@ function ConsultationDialog({
             Annuler
           </button>
           <button type="submit" disabled={pending} className={btn("primary")}>
-            {pending ? "Enregistrement…" : row ? "Enregistrer" : "Planifier"}
+            {starting
+              ? pending
+                ? "Ouverture du formulaire…"
+                : "Commencer"
+              : pending
+                ? "Enregistrement…"
+                : row
+                  ? "Enregistrer"
+                  : "Planifier"}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** "Paiement insuffisant": the coach says how much arrived; the client is asked for the rest. */
+function InsufficientDialog({ row, onClose }: { row: ConsultationRow | null; onClose: () => void }) {
+  const toast = useToast();
+  const [amount, setAmount] = useState(row?.paymentAmountReceived ? String(row.paymentAmountReceived) : "");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const price = row?.price ?? 0;
+  const value = Number(amount);
+  const valid = amount.trim() !== "" && Number.isInteger(value) && value >= 0 && value < price;
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!row) return;
+    if (!valid) return setError(`Indiquez un montant entre 0 et ${formatPrice(price - 1)}.`);
+    start(async () => {
+      const res = await reviewConsultationPaymentAction(row.id, "insufficient", value);
+      if (!res.ok) return setError(res.message ?? "Action impossible.");
+      toast({
+        tone: "success",
+        title: "Paiement marqué insuffisant",
+        body: `${row.clientName} est invité à envoyer les ${formatPrice(price - value)} restants.`,
+      });
+      onClose();
+    });
+  };
+
+  return (
+    <Dialog
+      open={!!row}
+      onClose={() => !pending && onClose()}
+      title="Paiement insuffisant"
+      description={row ? `${row.clientName}, ${row.type.toLowerCase()} · tarif ${formatPrice(price)}` : undefined}
+    >
+      <form onSubmit={submit} noValidate className="space-y-5">
+        <Field label="Montant reçu (FCFA)" htmlFor="pay-received" error={error ?? undefined}>
+          <input
+            id="pay-received"
+            inputMode="numeric"
+            autoFocus
+            value={amount}
+            onChange={(e) => {
+              setAmount(e.target.value.replace(/[^0-9]/g, ""));
+              setError(null);
+            }}
+            className={inputCls}
+            aria-invalid={!!error || undefined}
+          />
+        </Field>
+        {valid && (
+          <p className="text-[0.8rem] text-in-muted">
+            Le client verra « Paiement insuffisant » et devra envoyer les{" "}
+            <span className="font-medium text-in-fg">{formatPrice(price - value)}</span> restants.
+          </p>
+        )}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onClose} disabled={pending} className={btn("secondary")}>
+            Annuler
+          </button>
+          <button type="submit" disabled={pending} className={btn("primary")}>
+            {pending ? "Enregistrement…" : "Confirmer"}
           </button>
         </div>
       </form>

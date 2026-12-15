@@ -24,7 +24,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const coach = await requireCoach();
   const jar = await cookies();
   const prefs = readPrefs((name) => jar.get(name)?.value);
-  const all = await listNotifications();
+  const all = await listNotifications(coach);
   const unread = all.filter((n) => !n.readAt).length;
   const latest: TopbarNotification[] = [...all.filter((n) => !n.readAt), ...all.filter((n) => n.readAt)]
     .slice(0, 6)
@@ -33,7 +33,14 @@ async function Shell({ children }: { children: React.ReactNode }) {
       ...notificationMessage(n, n.clientName),
       when: formatRelative(n.createdAt),
       unread: !n.readAt,
-      tone: n.kind === "pack_warning" || n.kind === "booking_cancelled" ? "warn" : n.kind === "pack_urgent" ? "urgent" : "done",
+      tone:
+        n.kind === "pack_warning" || n.kind === "booking_cancelled"
+          ? "warn"
+          : n.kind === "pack_urgent" || n.kind === "low_rating"
+            ? "urgent"
+            : n.kind === "recap_to_sign"
+              ? "warn"
+              : "done",
     }));
 
   return (
@@ -42,6 +49,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       dateLabel={formatDateLong(new Date())}
       notifications={latest}
       unread={unread}
+      isAdmin={coach.isAdmin}
       prefs={prefs}
     >
       {children}

@@ -2,18 +2,29 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { assertAdmin, clientForCoach } from "@/lib/insights/auth/access";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { repo } from "@/lib/insights/data";
-import { isISODate } from "@/lib/insights/domain/dates";
+import { isISODate, toISODate } from "@/lib/insights/domain/dates";
+import { openDossier } from "@/lib/insights/services/dossiers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MAX_PACK_SESSIONS } from "@/lib/insights/domain/packs";
 import { isTime } from "@/lib/insights/domain/bookings";
 import { createClient, renewPack, updateClient } from "@/lib/insights/services/clients";
-import { saveConsultation, setConsultationPaid, setConsultationStatus } from "@/lib/insights/services/consultations";
+import {
+  reviewConsultationPayment,
+  saveConsultation,
+  setConsultationStatus,
+  type PaymentDecision,
+} from "@/lib/insights/services/consultations";
 import { ServiceError } from "@/lib/insights/services/errors";
 import { markAllNotificationsRead, markNotificationRead, notificationMessage } from "@/lib/insights/services/notifications";
+import { listNotifications } from "@/lib/insights/services/queries";
 import { recordSession, voidSession } from "@/lib/insights/services/sessions";
 import { cancelBookingAsCoach, scheduleBooking } from "@/lib/insights/services/bookings";
+import { createCoach, setCoachActive } from "@/lib/insights/services/coaches";
+import { signRecapAsCoach } from "@/lib/insights/services/recaps";
+import type { Coach } from "@/lib/insights/types";
 import { createClientAccount, setClientPassword, setPortalActive } from "@/lib/insights/services/client-access";
 import { parseClientForm, parseConsultationForm, type FieldErrors } from "@/lib/insights/services/validation";
 import type { ConsultationStatus } from "@/lib/insights/types";
@@ -33,7 +44,19 @@ function toMessage(error: unknown): string {
  */
 const invalidate = () => revalidatePath("/insights", "layout");
 
-const coachIds = async () => (await repo.coaches.list()).map((c) => c.id);
+/** Coaches a client can be assigned to: any active coach for an admin, oneself otherwise. */
+const coachIds = async (actor: Coach) =>
+  actor.isAdmin ? (await repo.coaches.list()).filter((c) => c.active).map((c) => c.id) : [actor.id];
+
+/** Null if `actor` may work on the client, otherwise the message to show. */
+async function onClient(actor: Coach, clientId: string): Promise<string | null> {
+  try {
+    await clientForCoach(actor, clientId);
+    return null;
+  } catch (e) {
+    return toMessage(e);
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Clients                                                             */
@@ -41,7 +64,7 @@ const coachIds = async () => (await repo.coaches.list()).map((c) => c.id);
 
 export async function createClientAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const coach = await requireCoach();
-  const { data, errors } = parseClientForm(fd, await coachIds());
+  const { data, errors } = parseClientForm(fd, await coachIds(coach));
   if (!data) return { errors, message: "Vérifiez les champs signalés." };
   let id: string;
   try {
@@ -55,7 +78,9 @@ export async function createClientAction(_prev: FormState, fd: FormData): Promis
 
 export async function updateClientAction(clientId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const coach = await requireCoach();
-  const { data, errors } = parseClientForm(fd, await coachIds());
+  const denied = await onClient(coach, clientId);
+  if (denied) return { message: denied };
+  const { data, errors } = parseClientForm(fd, await coachIds(coach));
   if (!data) return { errors, message: "Vérifiez les champs signalés." };
   try {
     await updateClient(coach, clientId, data);
@@ -68,6 +93,8 @@ export async function updateClientAction(clientId: string, _prev: FormState, fd:
 
 export async function renewPackAction(clientId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const coach = await requireCoach();
+  const denied = await onClient(coach, clientId);
+  if (denied) return { message: denied };
   const totalSessions = Number(fd.get("totalSessions"));
   const startDate = String(fd.get("startDate") ?? "");
   const expiresAt = String(fd.get("expiresAt") ?? "") || null;
@@ -95,6 +122,8 @@ export type RecordState = FormState & {
   completed?: number;
   total?: number;
   alert?: string | null;
+  /** The same confirmation was already processed: nothing new was recorded. */
+  duplicate?: boolean;
 };
 
 export async function recordSessionAction(input: {
@@ -102,8 +131,11 @@ export async function recordSessionAction(input: {
   packId: string;
   requestId: string;
   performedOn: string;
+  feedback: { experience: string; discomfort: string; rating: number };
 }): Promise<RecordState> {
   const coach = await requireCoach();
+  const denied = await onClient(coach, input.clientId);
+  if (denied) return { ok: false, message: denied };
   try {
     const r = await recordSession(coach, input);
     const client = await repo.clients.get(input.clientId);
@@ -114,6 +146,7 @@ export async function recordSessionAction(input: {
       completed: r.completed,
       remaining: r.remaining,
       total: r.total,
+      duplicate: r.duplicate,
       message: r.duplicate
         ? "Cette séance était déjà enregistrée : rien n’a été ajouté."
         : `Séance enregistrée : ${r.completed}/${r.total}.`,
@@ -126,8 +159,12 @@ export async function recordSessionAction(input: {
 
 export async function voidSessionAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const coach = await requireCoach();
+  const sessionId = String(fd.get("sessionId") ?? "");
+  const session = await repo.sessions.get(sessionId);
+  const denied = session ? await onClient(coach, session.clientId) : "Séance introuvable.";
+  if (denied) return { ok: false, message: denied };
   try {
-    await voidSession(coach, { sessionId: String(fd.get("sessionId") ?? ""), reason: String(fd.get("reason") ?? "") });
+    await voidSession(coach, { sessionId, reason: String(fd.get("reason") ?? "") });
   } catch (e) {
     return { ok: false, message: toMessage(e) };
   }
@@ -141,6 +178,8 @@ export async function voidSessionAction(_prev: FormState, fd: FormData): Promise
 
 export async function scheduleBookingAction(clientId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const coach = await requireCoach();
+  const denied = await onClient(coach, clientId);
+  if (denied) return { message: denied };
   const date = String(fd.get("date") ?? "");
   const time = String(fd.get("time") ?? "");
   const errors: FieldErrors = {};
@@ -158,6 +197,9 @@ export async function scheduleBookingAction(clientId: string, _prev: FormState, 
 
 export async function cancelBookingAction(bookingId: string): Promise<FormState> {
   const coach = await requireCoach();
+  const booking = await repo.bookings.get(bookingId);
+  const denied = booking ? await onClient(coach, booking.clientId) : "Séance introuvable.";
+  if (denied) return { ok: false, message: denied };
   try {
     await cancelBookingAsCoach(coach, bookingId);
   } catch (e) {
@@ -173,6 +215,8 @@ export async function cancelBookingAction(bookingId: string): Promise<FormState>
 
 export async function createClientAccountAction(clientId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const coach = await requireCoach();
+  const denied = await onClient(coach, clientId);
+  if (denied) return { ok: false, message: denied };
   const password = String(fd.get("password") ?? "");
   const activate = fd.get("activate") === "on";
   try {
@@ -186,6 +230,8 @@ export async function createClientAccountAction(clientId: string, _prev: FormSta
 
 export async function setClientPasswordAction(clientId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const coach = await requireCoach();
+  const denied = await onClient(coach, clientId);
+  if (denied) return { ok: false, message: denied };
   try {
     await setClientPassword(coach, clientId, String(fd.get("password") ?? ""));
   } catch (e) {
@@ -197,6 +243,8 @@ export async function setClientPasswordAction(clientId: string, _prev: FormState
 
 export async function setPortalActiveAction(clientId: string, active: boolean): Promise<FormState> {
   const coach = await requireCoach();
+  const denied = await onClient(coach, clientId);
+  if (denied) return { ok: false, message: denied };
   try {
     await setPortalActive(coach, clientId, active);
   } catch (e) {
@@ -212,8 +260,9 @@ export async function setPortalActiveAction(clientId: string, active: boolean): 
 
 export async function saveConsultationAction(id: string | null, _prev: FormState, fd: FormData): Promise<FormState> {
   const coach = await requireCoach();
+  if (!coach.isAdmin) return { message: "Action réservée aux administrateurs." };
   const clients = (await repo.clients.list()).map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}` }));
-  const { data, errors } = parseConsultationForm(fd, await coachIds(), clients);
+  const { data, errors } = parseConsultationForm(fd, await coachIds(coach), clients);
   if (!data) return { errors, message: "Vérifiez les champs signalés." };
   try {
     await saveConsultation(coach, id, data);
@@ -224,8 +273,41 @@ export async function saveConsultationAction(id: string | null, _prev: FormState
   return { ok: true, message: id ? "Consultation mise à jour." : "Consultation planifiée." };
 }
 
+/**
+ * "Commencer une consultation": the consultation happens now. It is created
+ * for today at the current time, its form (dossier) is opened, and the coach
+ * lands on the form.
+ */
+export async function startConsultationAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const coach = await requireCoach();
+  if (!coach.isAdmin) return { message: "Action réservée aux administrateurs." };
+  const now = new Date();
+  fd.set("date", toISODate(now));
+  fd.set("time", `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
+  fd.set("status", "scheduled");
+  const clients = (await repo.clients.list()).map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}` }));
+  const { data, errors } = parseConsultationForm(fd, await coachIds(coach), clients);
+  if (!data) return { errors, message: "Vérifiez les champs signalés." };
+  let id: string;
+  try {
+    id = await saveConsultation(coach, null, data);
+  } catch (e) {
+    return { message: toMessage(e) };
+  }
+  invalidate();
+  try {
+    await openDossier(coach, id);
+  } catch (e) {
+    return {
+      message: `La consultation est créée, mais le formulaire n’a pas pu s’ouvrir : ${toMessage(e)} Ouvrez-le depuis la liste.`,
+    };
+  }
+  redirect(`/insights/consultations/${id}/dossier`);
+}
+
 export async function setConsultationStatusAction(id: string, status: ConsultationStatus): Promise<FormState> {
   const coach = await requireCoach();
+  if (!coach.isAdmin) return { message: "Action réservée aux administrateurs." };
   if (!["scheduled", "completed", "cancelled"].includes(status)) return { message: "Statut invalide." };
   try {
     await setConsultationStatus(coach, id, status);
@@ -236,11 +318,16 @@ export async function setConsultationStatusAction(id: string, status: Consultati
   return { ok: true };
 }
 
-/** A coach confirms (or undoes) the payment of a consultation booked online. */
-export async function setConsultationPaidAction(id: string, paid: boolean): Promise<FormState> {
+/**
+ * A coach answers the payment of a consultation booked online: received,
+ * not received, insufficient (with the amount received) or back to "to verify".
+ */
+export async function reviewConsultationPaymentAction(id: string, decision: PaymentDecision, amountReceived?: number): Promise<FormState> {
   const coach = await requireCoach();
+  if (!coach.isAdmin) return { message: "Action réservée aux administrateurs." };
+  if (!["paid", "rejected", "insufficient", "undo"].includes(decision)) return { message: "Action invalide." };
   try {
-    await setConsultationPaid(coach, id, paid);
+    await reviewConsultationPayment(coach, id, decision, amountReceived);
   } catch (e) {
     return { message: toMessage(e) };
   }
@@ -252,24 +339,77 @@ export async function setConsultationPaidAction(id: string, paid: boolean): Prom
 /* Notifications                                                       */
 /* ------------------------------------------------------------------ */
 
+/** Notifications are shared: a coach only touches those they can see. */
+const visibleNotificationIds = async (coach: Coach) => new Set((await listNotifications(coach)).map((n) => n.id));
+
 export async function markNotificationReadAction(id: string) {
-  await requireCoach();
-  await markNotificationRead(id);
+  const coach = await requireCoach();
+  if ((await visibleNotificationIds(coach)).has(id)) await markNotificationRead(id);
   invalidate();
 }
 
 export async function markAllNotificationsReadAction() {
-  await requireCoach();
-  await markAllNotificationsRead();
+  const coach = await requireCoach();
+  await markAllNotificationsRead(await visibleNotificationIds(coach));
   invalidate();
 }
 
 /** Marks the notification as read, then opens the client's profile. */
 export async function openNotificationAction(id: string) {
-  await requireCoach();
-  const n = await markNotificationRead(id);
+  const coach = await requireCoach();
+  const n = (await visibleNotificationIds(coach)).has(id) ? await markNotificationRead(id) : null;
   invalidate();
   redirect(n ? `/insights/clients/${n.clientId}` : "/insights/notifications");
+}
+
+/* ------------------------------------------------------------------ */
+/* End-of-pack recaps                                                  */
+/* ------------------------------------------------------------------ */
+
+export async function signRecapAsCoachAction(packId: string): Promise<FormState> {
+  const coach = await requireCoach();
+  const pack = await repo.packs.get(packId);
+  const denied = pack ? await onClient(coach, pack.clientId) : "Bilan introuvable.";
+  if (denied) return { ok: false, message: denied };
+  try {
+    await signRecapAsCoach(coach, packId);
+  } catch (e) {
+    return { ok: false, message: toMessage(e) };
+  }
+  invalidate();
+  return { ok: true, message: "Bilan signé. Il est maintenant complet." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Coaches (admins only)                                               */
+/* ------------------------------------------------------------------ */
+
+export async function createCoachAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const coach = await requireCoach();
+  try {
+    assertAdmin(coach);
+    await createCoach(coach, {
+      name: String(fd.get("name") ?? ""),
+      title: String(fd.get("title") ?? ""),
+      email: String(fd.get("email") ?? ""),
+      password: String(fd.get("password") ?? ""),
+    });
+  } catch (e) {
+    return { ok: false, message: toMessage(e) };
+  }
+  invalidate();
+  return { ok: true, message: "Coach ajouté. Il peut se connecter avec son e-mail et ce mot de passe." };
+}
+
+export async function setCoachActiveAction(coachId: string, active: boolean): Promise<FormState> {
+  const coach = await requireCoach();
+  try {
+    await setCoachActive(coach, coachId, active);
+  } catch (e) {
+    return { ok: false, message: toMessage(e) };
+  }
+  invalidate();
+  return { ok: true, message: active ? "Accès du coach réactivé." : "Accès du coach désactivé." };
 }
 
 /* ------------------------------------------------------------------ */

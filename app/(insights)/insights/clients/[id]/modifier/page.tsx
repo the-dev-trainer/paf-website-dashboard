@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { updateClientAction } from "@/app/(insights)/insights/actions";
 import { ClientForm } from "@/components/insights/clients/ClientForm";
 import { PageHeader, PageSkeleton } from "@/components/insights/ui";
+import { canSeeClient } from "@/lib/insights/auth/access";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { todayISO } from "@/lib/insights/domain/dates";
 import { MAX_PACK_SESSIONS } from "@/lib/insights/domain/packs";
@@ -22,11 +23,15 @@ export default function EditClientPage({ params }: PageProps<"/insights/clients/
 }
 
 async function EditClient({ params }: { params: Promise<{ id: string }> }) {
-  await requireCoach();
+  const coach = await requireCoach();
   const { id } = await params;
   const detail = await getClientDetail(id);
-  if (!detail) notFound();
-  const { client, pack, progress, coaches } = detail;
+  if (!detail || !canSeeClient(coach, detail.client)) notFound();
+  const { client, pack, progress } = detail;
+  // Only admins reassign a client to another coach.
+  const coaches = coach.isAdmin
+    ? detail.coaches.filter((c) => c.active || c.id === client.coachId)
+    : detail.coaches.filter((c) => c.id === coach.id);
 
   return (
     <>
@@ -39,6 +44,7 @@ async function EditClient({ params }: { params: Promise<{ id: string }> }) {
         action={updateClientAction.bind(null, id)}
         coaches={coaches.map((c) => ({ id: c.id, name: c.name }))}
         completed={progress?.completed ?? 0}
+        lockedSize={!!pack?.recapClientSignedAt}
         cancelHref={`/insights/clients/${id}`}
         submitLabel="Enregistrer les modifications"
         defaults={{

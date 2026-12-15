@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const COACH_LOGIN = "/connexion";
 const CLIENT_LOGIN = "/espace-client/connexion";
+const MEMBER_LOGIN = "/mon-programme/connexion";
 
 /**
  * Refreshes the Supabase session cookie on every protected request, then
@@ -49,11 +50,17 @@ export async function proxy(request: NextRequest) {
     return claims ? response : go(CLIENT_LOGIN);
   }
 
+  // Online programme members.
+  if (pathname.startsWith("/mon-programme")) {
+    if (pathname === MEMBER_LOGIN) return role === "member" ? go("/mon-programme") : response;
+    return claims ? response : go(MEMBER_LOGIN);
+  }
+
   if (pathname.startsWith("/insights") && !claims) return go(COACH_LOGIN, { next: pathname + search });
   if (pathname === COACH_LOGIN && role === "coach") return go("/insights");
   return response;
 }
 
 export const config = {
-  matcher: ["/insights/:path*", "/connexion", "/espace-client", "/espace-client/:path*"],
+  matcher: ["/insights/:path*", "/connexion", "/espace-client", "/espace-client/:path*", "/mon-programme", "/mon-programme/:path*"],
 };

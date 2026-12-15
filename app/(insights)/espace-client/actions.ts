@@ -2,9 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { wrongDoorMessage } from "@/lib/auth/account-kind";
 import { activeClientForUser, requireClient } from "@/lib/insights/auth/dal";
 import { cancelBookingAsClient } from "@/lib/insights/services/bookings";
 import { ServiceError } from "@/lib/insights/services/errors";
+import { signSessionFeedback } from "@/lib/insights/services/feedback";
+import { signRecapAsClient } from "@/lib/insights/services/recaps";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type ClientLoginState = { status: "idle" | "error"; message?: string; email?: string };
@@ -25,10 +28,11 @@ export async function clientSignIn(_prev: ClientLoginState, formData: FormData):
     return { status: "error", message: "Adresse e-mail ou mot de passe incorrect.", email };
   }
   if (!(await activeClientForUser(data.user.id))) {
+    const other = await wrongDoorMessage(data.user.id, "client");
     await supabase.auth.signOut();
     return {
       status: "error",
-      message: "Votre accès n’est pas encore activé. Contactez votre coach pour l’activer.",
+      message: other ?? "Votre accès n’est pas encore activé. Contactez votre coach pour l’activer.",
       email,
     };
   }
@@ -57,6 +61,44 @@ export async function cancelMyBookingAction(bookingId: string): Promise<CancelSt
         ? "Séance annulée. Vous avez utilisé toutes vos annulations : vous ne pouvez plus annuler de séance sur ce pack."
         : `Séance annulée. Il vous reste ${r.left} annulation possible sur ce pack.`,
     };
+  } catch (e) {
+    if (e instanceof ServiceError) return { ok: false, message: e.message };
+    console.error("[Espace client]", e);
+    return { ok: false, message: "Une erreur inattendue est survenue. Réessayez dans un instant." };
+  }
+}
+
+export type SignState = { ok: boolean; message: string };
+
+/** The client signs (after reviewing or correcting) the feedback of one of their sessions. */
+export async function signFeedbackAction(input: {
+  sessionId: string;
+  experience: string;
+  discomfort: string;
+  rating: number;
+}): Promise<SignState> {
+  const client = await requireClient();
+  try {
+    const r = await signSessionFeedback(client, input);
+    revalidatePath("/espace-client");
+    // Coaches see the signed rating, the averages and any alert.
+    revalidatePath("/insights", "layout");
+    return { ok: true, message: r.changed ? "Merci ! Vos corrections sont enregistrées et signées." : "Merci ! Votre retour est signé." };
+  } catch (e) {
+    if (e instanceof ServiceError) return { ok: false, message: e.message };
+    console.error("[Espace client]", e);
+    return { ok: false, message: "Une erreur inattendue est survenue. Réessayez dans un instant." };
+  }
+}
+
+/** The client signs the recap of a finished pack. Their coach signs it next. */
+export async function signRecapAsClientAction(packId: string): Promise<SignState> {
+  const client = await requireClient();
+  try {
+    await signRecapAsClient(client, packId);
+    revalidatePath("/espace-client");
+    revalidatePath("/insights", "layout");
+    return { ok: true, message: "Merci ! Votre bilan est signé. Votre coach va le signer à son tour." };
   } catch (e) {
     if (e instanceof ServiceError) return { ok: false, message: e.message };
     console.error("[Espace client]", e);

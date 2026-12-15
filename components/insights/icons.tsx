@@ -155,3 +155,9 @@ export const IconSessions = (p: P) => (
     <path d="M4.5 7.75v4.5M15.5 7.75v4.5" />
   </Svg>
 );
+export const IconVideo = (p: P) => (
+  <Svg {...p}>
+    <rect x="2.5" y="4.5" width="15" height="11" rx="2" />
+    <path d="m8.5 7.75 4 2.25-4 2.25v-4.5Z" />
+  </Svg>
+);

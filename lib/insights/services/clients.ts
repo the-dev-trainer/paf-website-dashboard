@@ -34,6 +34,9 @@ export async function createClient(actor: Coach, input: ClientInput) {
       startDate: input.startDate,
       expiresAt: input.expiresAt,
       status: "active",
+      recapClientSignedAt: null,
+      recapCoachId: null,
+      recapCoachSignedAt: null,
       createdAt: stamp(),
       updatedAt: stamp(),
     });
@@ -124,6 +127,9 @@ export async function renewPack(
       startDate: input.startDate || todayISO(),
       expiresAt: input.expiresAt,
       status: "active",
+      recapClientSignedAt: null,
+      recapCoachId: null,
+      recapCoachSignedAt: null,
       createdAt: stamp(),
       updatedAt: stamp(),
     });

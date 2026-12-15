@@ -1,7 +1,8 @@
 import "server-only";
 import { repo, type InsightsRepository } from "../data";
+import { LOW_RATING_MAX } from "../domain/feedback";
 import { crossedThreshold, packLabel } from "../domain/packs";
-import type { Client, ClientPack, NotificationKind } from "../types";
+import type { Client, ClientPack, NotificationKind, TrainingSession } from "../types";
 
 /**
  * Creates the alert for a pack whose remaining count just went from
@@ -31,6 +32,24 @@ export async function notifyThresholdCrossing(
   });
 }
 
+/** Alerts the coaches when a client rates their coach 5/10 or below. One per session. */
+export async function notifyLowRating(tx: InsightsRepository, session: TrainingSession) {
+  const rating = session.feedbackRating;
+  if (rating === null || rating > LOW_RATING_MAX) return null;
+  const dedupeKey = `rating:${session.id}`;
+  if (await tx.notifications.findByDedupeKey(dedupeKey)) return null;
+  return tx.notifications.create({
+    kind: "low_rating",
+    clientId: session.clientId,
+    packId: session.packId,
+    remaining: rating,
+    total: 10,
+    dedupeKey,
+    createdAt: new Date().toISOString(),
+    readAt: null,
+  });
+}
+
 /** Human message shown in the bell, the notifications page and toasts. */
 export function notificationMessage(
   n: { kind: NotificationKind; remaining: number; total: number },
@@ -53,6 +72,17 @@ export function notificationMessage(
             ? `${name} a annulé une séance planifiée. Il lui reste ${n.remaining} annulation possible.`
             : `${name} a annulé une séance planifiée et n’a plus d’annulation possible sur ce pack.`,
       };
+    case "low_rating":
+      // For this kind, `remaining` holds the rating out of `total` (10).
+      return {
+        title: "Note basse",
+        body: `${name} a noté sa séance ${n.remaining}/${n.total}. Lisez son retour et prenez le temps d’en discuter ensemble.`,
+      };
+    case "recap_to_sign":
+      return {
+        title: "Bilan à signer",
+        body: `${name} a signé le bilan de son ${pack}. À son coach de le signer à son tour.`,
+      };
   }
 }
 
@@ -64,9 +94,11 @@ export async function markNotificationRead(id: string) {
   return n;
 }
 
-export async function markAllNotificationsRead() {
+/** Marks as read the unread notifications among `ids` (those the coach can see). */
+export async function markAllNotificationsRead(ids: Set<string>) {
   await repo.transaction(async (tx) => {
     const now = new Date().toISOString();
-    for (const n of await tx.notifications.list()) if (!n.readAt) await tx.notifications.update(n.id, { readAt: now });
+    for (const n of await tx.notifications.list())
+      if (!n.readAt && ids.has(n.id)) await tx.notifications.update(n.id, { readAt: now });
   });
 }

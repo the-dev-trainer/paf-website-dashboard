@@ -7,14 +7,18 @@ import { ClientAccess } from "@/components/insights/clients/ClientAccess";
 import { PlannedSessions } from "@/components/insights/clients/PlannedSessions";
 import { RenewPack } from "@/components/insights/clients/RenewPack";
 import { SessionHistory } from "@/components/insights/clients/SessionHistory";
+import { RatingBadge } from "@/components/insights/clients/SessionFeedback";
 import { SessionRecorder } from "@/components/insights/clients/SessionRecorder";
 import { FlashToast } from "@/components/insights/FlashToast";
 import { IconAlert, IconCheck, IconEdit, IconMail, IconPhone } from "@/components/insights/icons";
 import { Avatar, ButtonLink, PackPill, PageHeader, PageSkeleton, Panel, Pill, ProgressBar } from "@/components/insights/ui";
+import { PackRecap } from "@/components/insights/clients/PackRecap";
+import { canSeeClient, canSeeFeedback } from "@/lib/insights/auth/access";
 import { requireCoach } from "@/lib/insights/auth/dal";
+import { canSignAsCoach } from "@/lib/insights/services/recaps";
 import { formatDate, formatRelative, todayISO } from "@/lib/insights/domain/dates";
 import { packLabel } from "@/lib/insights/domain/packs";
-import { fullName, getClientDetail } from "@/lib/insights/services/queries";
+import { fullName, getClientDetail, visibleActivity } from "@/lib/insights/services/queries";
 
 export const metadata: Metadata = { title: "Fiche client" };
 
@@ -29,10 +33,12 @@ export default function ClientPage({ params }: PageProps<"/insights/clients/[id]
 }
 
 async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
-  await requireCoach();
+  const viewer = await requireCoach();
   const { id } = await params;
   const detail = await getClientDetail(id);
-  if (!detail) notFound();
+  // Other coaches' clients do not exist for a non-admin coach.
+  if (!detail || !canSeeClient(viewer, detail.client)) notFound();
+  const showFeedback = canSeeFeedback(viewer);
   const {
     client,
     coach,
@@ -40,14 +46,20 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
     progress,
     expired,
     history,
-    activity,
+    activity: allActivity,
     recordedToday,
     archivedPacks,
     lastSessionOn,
     upcomingBookings,
     cancellations,
     access,
+    ratings,
+    recaps,
+    coaches,
   } = detail;
+  const activity = visibleActivity(viewer, allActivity);
+  const coachName = (coachId: string | null) =>
+    coaches.find((c) => c.id === (coachId ?? client.coachId))?.name ?? "coach";
   const name = fullName(client);
   const today = todayISO();
   const renew = renewPackAction.bind(null, client.id);
@@ -193,8 +205,45 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
               );
             })()}
           >
-            <SessionHistory sessions={history} total={pack?.totalSessions ?? 0} />
+            <SessionHistory
+              sessions={history}
+              total={pack?.totalSessions ?? 0}
+              clientHasAccess={access.active}
+              showFeedback={showFeedback}
+            />
           </Panel>
+
+          {recaps.length > 0 && (
+            <Panel title="Bilans de fin de pack">
+              <ul className="divide-y divide-in-border">
+                {recaps.map((r, i) => {
+                  const body = (
+                    <PackRecap
+                      recap={r}
+                      coachName={coachName(r.coachId)}
+                      audience="coach"
+                      signAs={r.status === "coach" && canSignAsCoach(viewer, r) ? "coach" : null}
+                    />
+                  );
+                  return (
+                    <li key={r.packId} id={`bilan-${r.packId}`} className="scroll-mt-24 px-5 py-5">
+                      {/* Finished recaps fold away, except the latest. */}
+                      {r.status === "done" && i > 0 ? (
+                        <details>
+                          <summary className="cursor-pointer text-sm font-medium select-none">
+                            {r.label} · bilan signé {r.coachSignedAt ? `le ${formatDate(r.coachSignedAt.slice(0, 10))}` : ""}
+                          </summary>
+                          <div className="mt-4">{body}</div>
+                        </details>
+                      ) : (
+                        body
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Panel>
+          )}
 
           {archivedPacks.length > 0 && (
             <Panel title="Packs précédents">
@@ -223,6 +272,44 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
             portalActive={access.active}
             clientActive={client.status === "active"}
           />
+
+          {showFeedback && (
+            <Panel title="Note du coach">
+              {ratings.average === null ? (
+                <p className="px-5 py-4 text-sm text-in-muted">
+                  Aucune note signée pour l’instant.
+                  {ratings.pending > 0 && ` ${ratings.pending} en attente de signature du client.`}
+                </p>
+              ) : (
+                <dl className="divide-y divide-in-border text-sm">
+                  <div className="flex items-center justify-between gap-3 px-5 py-3">
+                    <dt className="text-in-muted">Moyenne (notes signées)</dt>
+                    <dd>
+                      <RatingBadge rating={ratings.average} />
+                    </dd>
+                  </div>
+                  {ratings.latest !== null && (
+                    <div className="flex items-center justify-between gap-3 px-5 py-3">
+                      <dt className="text-in-muted">Dernière note</dt>
+                      <dd>
+                        <RatingBadge rating={ratings.latest} />
+                      </dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-3 px-5 py-3">
+                    <dt className="text-in-muted">Notes signées</dt>
+                    <dd className="tabular-nums">{ratings.count}</dd>
+                  </div>
+                  {ratings.pending > 0 && (
+                    <div className="flex justify-between gap-3 px-5 py-3">
+                      <dt className="text-in-muted">En attente de signature</dt>
+                      <dd className="tabular-nums text-in-warn">{ratings.pending}</dd>
+                    </div>
+                  )}
+                </dl>
+              )}
+            </Panel>
+          )}
 
           <Panel title="Coordonnées">
             <dl className="divide-y divide-in-border text-sm">

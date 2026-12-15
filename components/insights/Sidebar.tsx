@@ -13,12 +13,16 @@ import {
   IconOverview,
   IconBell,
   IconSettings,
+  IconVideo,
 } from "./icons";
 
+/** `admin`: only shown to admins (the pages check it too). */
 const NAV = [
   { href: "/insights", label: "Vue d’ensemble", icon: IconOverview, exact: true },
   { href: "/insights/clients", label: "Clients", icon: IconClients },
-  { href: "/insights/consultations", label: "Consultations", icon: IconCalendar },
+  { href: "/insights/consultations", label: "Consultations", icon: IconCalendar, admin: true },
+  { href: "/insights/programmes", label: "Programmes en ligne", icon: IconVideo, admin: true },
+  { href: "/insights/coachs", label: "Coachs", icon: IconClients, admin: true },
   { href: "/insights/notifications", label: "Notifications", icon: IconBell, badge: true },
   { href: "/insights/parametres", label: "Paramètres", icon: IconSettings },
 ];
@@ -39,10 +43,12 @@ const label = "truncate group-data-[collapsed=true]/insights:lg:hidden";
 
 export function Sidebar({
   unread,
+  isAdmin,
   mobileOpen,
   onMobileClose,
 }: {
   unread: number;
+  isAdmin: boolean;
   mobileOpen: boolean;
   onMobileClose: () => void;
 }) {
@@ -104,7 +110,7 @@ export function Sidebar({
             Gestion
           </p>
           <ul className="space-y-0.5">
-            {NAV.map((item) => {
+            {NAV.filter((item) => isAdmin || !item.admin).map((item) => {
               const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
               const Icon = item.icon;
               return (

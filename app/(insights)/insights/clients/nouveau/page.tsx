@@ -27,7 +27,8 @@ export default function NewClientPage() {
 
 async function NewClientForm() {
   const coach = await requireCoach();
-  const coaches = await listCoaches();
+  // Other coaches only create clients for themselves.
+  const coaches = coach.isAdmin ? (await listCoaches()).filter((c) => c.active) : [coach];
   return (
     <ClientForm
       action={createClientAction}

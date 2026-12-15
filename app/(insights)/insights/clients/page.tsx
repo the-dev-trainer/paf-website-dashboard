@@ -16,43 +16,84 @@ const FILTERS: Record<string, ClientFilter> = { tous: "all", actifs: "active", i
 export default function ClientsPage({ searchParams }: PageProps<"/insights/clients">) {
   return (
     <>
-      <PageHeader
-        title="Clients"
-        description="Fiches clients, packs en cours et séances restantes."
-        actions={
-          <ButtonLink href="/insights/clients/nouveau">
-            <IconPlus className="h-4 w-4" />
-            Nouveau client
-          </ButtonLink>
-        }
-      />
-      <Suspense fallback={<PageSkeleton rows={8} />}>
-        <ClientsTable searchParams={searchParams} />
-      </Suspense>
+        <PageHeader
+          title="Clients"
+          description="Fiches clients, packs en cours et séances restantes."
+          actions={
+            <ButtonLink href="/insights/clients/nouveau">
+              <IconPlus className="h-4 w-4" />
+              Nouveau client
+            </ButtonLink>
+          }
+        />
+        <Suspense fallback={<PageSkeleton rows={8} />}>
+          <ClientsTable searchParams={searchParams} />
+        </Suspense>
     </>
   );
 }
 
 async function ClientsTable({ searchParams }: { searchParams: PageProps<"/insights/clients">["searchParams"] }) {
-  await requireCoach();
+  const coach = await requireCoach();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q : "";
   const statut = typeof sp.statut === "string" && sp.statut in FILTERS ? sp.statut : "tous";
 
-  const matching = await listClientSummaries({ q });
+  // Admins see their own clients by default and can switch to every coach's clients.
+  const all = coach.isAdmin && sp.vue === "tous";
+  const matching = await listClientSummaries({ q, viewer: coach, mine: !all });
   const rows = matching.filter((s) => matchesFilter(s, FILTERS[statut]));
   const counts = Object.fromEntries(
     Object.entries(FILTERS).map(([k, f]) => [k, matching.filter((s) => matchesFilter(s, f)).length]),
   );
 
+  const scopeHref = (vue: "mes" | "tous") => {
+    const next = new URLSearchParams();
+    if (q) next.set("q", q);
+    if (statut !== "tous") next.set("statut", statut);
+    if (vue === "tous") next.set("vue", "tous");
+    const str = next.toString();
+    return str ? `/insights/clients?${str}` : "/insights/clients";
+  };
+
   return (
+    <>
+    {coach.isAdmin && (
+      <nav aria-label="Clients affichés" className="mb-4 inline-flex rounded-lg border border-in-border bg-in-surface p-1">
+        {([
+          ["mes", "Mes clients"],
+          ["tous", "Tous les clients"],
+        ] as const).map(([vue, label]) => {
+          const active = (vue === "tous") === all;
+          return (
+            <Link
+              key={vue}
+              href={scopeHref(vue)}
+              scroll={false}
+              aria-current={active ? "page" : undefined}
+              className={`flex h-8 items-center rounded-md px-3 text-[0.8rem] font-medium transition-colors ${
+                active ? "bg-in-accent-soft text-in-accent-text" : "text-in-muted hover:bg-in-subtle hover:text-in-fg"
+              }`}
+            >
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+    )}
     <section className="overflow-hidden rounded-xl border border-in-border bg-in-surface">
       <ClientFilters counts={counts} />
 
       {rows.length === 0 ? (
         <EmptyState
           icon={<IconClients />}
-          title={q ? `Aucun client ne correspond à « ${q} »` : "Aucun client dans cette catégorie"}
+          title={
+            q
+              ? `Aucun client ne correspond à « ${q} »`
+              : !all && statut === "tous"
+                ? "Aucun client ne vous est attribué"
+                : "Aucun client dans cette catégorie"
+          }
           text={q ? "Vérifiez l’orthographe ou changez de filtre." : undefined}
           action={
             !q && statut === "tous" ? (
@@ -122,5 +163,6 @@ async function ClientsTable({ searchParams }: { searchParams: PageProps<"/insigh
         </div>
       )}
     </section>
+    </>
   );
 }
