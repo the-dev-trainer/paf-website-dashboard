@@ -161,3 +161,15 @@ export const IconVideo = (p: P) => (
     <path d="m8.5 7.75 4 2.25-4 2.25v-4.5Z" />
   </Svg>
 );
+export const IconBook = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12H5.5A1.5 1.5 0 0 0 4 16.5v-12Z" />
+    <path d="M4 16.5A1.5 1.5 0 0 0 5.5 18H16v-3" />
+    <path d="M7.5 6.5h5" />
+  </Svg>
+);
+export const IconDownload = (p: P) => (
+  <Svg {...p}>
+    <path d="M10 3.5v9m0 0-3.5-3.5M10 12.5l3.5-3.5M4 16.5h12" />
+  </Svg>
+);

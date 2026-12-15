@@ -7,13 +7,14 @@ import { btn, inputCls } from "@/components/insights/ui";
 const initial: MemberLoginState = { status: "idle" };
 
 /** Sign in of an online programme member. `programme`: back to that programme's sign-up page after. */
-export function MemberLoginForm({ programme }: { programme?: string }) {
+export function MemberLoginForm({ programme, ebook }: { programme?: string; ebook?: string }) {
   const [state, action, pending] = useActionState(memberSignIn, initial);
   const [showPassword, setShowPassword] = useState(false);
 
   return (
     <form action={action} className="space-y-5" noValidate>
       <input type="hidden" name="programme" value={programme ?? ""} />
+      <input type="hidden" name="ebook" value={ebook ?? ""} />
       <div>
         <label htmlFor="email" className="mb-1.5 block text-[0.8rem] font-medium">
           Adresse e-mail

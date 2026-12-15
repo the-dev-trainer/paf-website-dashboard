@@ -12,6 +12,7 @@ import {
   IconExternal,
   IconOverview,
   IconBell,
+  IconBook,
   IconSettings,
   IconVideo,
 } from "./icons";
@@ -22,6 +23,7 @@ const NAV = [
   { href: "/insights/clients", label: "Clients", icon: IconClients },
   { href: "/insights/consultations", label: "Consultations", icon: IconCalendar, admin: true },
   { href: "/insights/programmes", label: "Programmes en ligne", icon: IconVideo, admin: true },
+  { href: "/insights/ebooks", label: "Validation des E-books", icon: IconBook, admin: true },
   { href: "/insights/coachs", label: "Coachs", icon: IconClients, admin: true },
   { href: "/insights/notifications", label: "Notifications", icon: IconBell, badge: true },
   { href: "/insights/parametres", label: "Paramètres", icon: IconSettings },

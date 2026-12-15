@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { wrongDoorMessage } from "@/lib/auth/account-kind";
 import { ServiceError } from "@/lib/insights/services/errors";
 import { isPaymentMethod } from "@/lib/payment";
+import { SLUG } from "@/lib/ebooks/model";
+import { submitEbookPurchase } from "@/lib/ebooks/service";
 import { REFERENCE } from "@/lib/programmes/model";
 import { isProgramme, memberByUserId, requireMember, submitPayment } from "@/lib/programmes/service";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -17,6 +19,7 @@ export async function memberSignIn(_prev: MemberLoginState, fd: FormData): Promi
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   const password = String(fd.get("password") ?? "");
   const programme = String(fd.get("programme") ?? "");
+  const ebook = String(fd.get("ebook") ?? "");
   if (!EMAIL.test(email)) return { status: "error", message: "Saisissez une adresse e-mail valide.", email };
   if (!password) return { status: "error", message: "Saisissez votre mot de passe.", email };
 
@@ -32,11 +35,13 @@ export async function memberSignIn(_prev: MemberLoginState, fd: FormData): Promi
     await supabase.auth.signOut();
     return {
       status: "error",
-      message: other ?? "Ce compte ne suit pas de programme en ligne. Inscrivez-vous depuis la page d’un programme.",
+      message: other ?? "Ce compte n’est pas un compte de cours en ligne ou d’e-books. Créez-le depuis la page d’un programme ou d’un e-book.",
       email,
     };
   }
-  // Coming from a programme's sign-up page: back there to add it.
+  // Coming from a programme's sign-up page: back there to add it. From an
+  // e-book: straight to its payment.
+  if (SLUG.test(ebook)) redirect(`/mon-programme/ebooks/${ebook}`);
   redirect(isProgramme(programme) ? `/cours-en-ligne/${programme}/inscription` : "/mon-programme");
 }
 
@@ -69,4 +74,24 @@ export async function declareProgrammePayment(
   }
   revalidatePath("/insights/programmes");
   redirect(`/mon-programme/${slug}`);
+}
+
+/**
+ * The member gives the reference of their Wave payment for an e-book. The
+ * purchase is recorded as "pending": no access until an admin approves it.
+ */
+export async function declareEbookPayment(slug: string, _prev: MemberPaymentState, fd: FormData): Promise<MemberPaymentState> {
+  const member = await requireMember();
+  const reference = String(fd.get("reference") ?? "").trim().slice(0, 60);
+  if (!REFERENCE.test(reference))
+    return { status: "error", message: "Saisissez la référence de la transaction Wave (lettres et chiffres).", reference };
+  try {
+    await submitEbookPurchase(member, slug, reference);
+  } catch (e) {
+    if (e instanceof ServiceError) return { status: "error", message: e.message, reference };
+    console.error("[ebook payment]", e);
+    return { status: "error", message: "L’envoi n’a pas abouti. Réessayez ou contactez-nous sur WhatsApp.", reference };
+  }
+  revalidatePath("/insights/ebooks");
+  redirect(`/mon-programme/ebooks/${slug}`);
 }

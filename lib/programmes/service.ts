@@ -139,12 +139,13 @@ export type SignUpInput = {
   email: string;
   phone: string;
   password: string;
-  programmeSlug: string;
+  /** The programme to join; none when the account is created to buy an e-book. */
+  programmeSlug?: string;
 };
 
-/** Creates the member's account and their enrollment in the programme. */
+/** Creates the member's online account and, if given, their enrollment in the programme. */
 export async function signUpMember(input: SignUpInput) {
-  if (!isProgramme(input.programmeSlug)) throw new ServiceError("Programme introuvable.");
+  if (input.programmeSlug !== undefined && !isProgramme(input.programmeSlug)) throw new ServiceError("Programme introuvable.");
   const taken = maybe(await db().from("programme_members").select("id").eq("email", input.email).maybeSingle());
   if (taken) throw new ServiceError("Un compte existe déjà avec cette adresse e-mail : connectez-vous pour continuer.");
 
@@ -178,7 +179,7 @@ export async function signUpMember(input: SignUpInput) {
         .select("*")
         .single(),
     );
-    await enroll(member(row), input.programmeSlug);
+    if (input.programmeSlug) await enroll(member(row), input.programmeSlug);
   } catch (e) {
     // No half-created account: the visitor can simply try again.
     await db().auth.admin.deleteUser(data.user.id);

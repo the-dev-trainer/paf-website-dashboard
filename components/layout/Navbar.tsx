@@ -12,7 +12,7 @@ const LOGIN_MENU = "Se connecter";
 
 const LOGIN_LINKS = [
   { href: routes.clientLogin, label: "Espace client", text: "Clients du centre : mes séances et ma progression" },
-  { href: routes.memberLogin, label: "Cours en ligne", text: "Mes vidéos et mon abonnement" },
+  { href: routes.memberLogin, label: "Cours en ligne & e-books", text: "Mes vidéos, mes e-books et mes paiements" },
   { href: routes.login, label: "Espace coach", text: "Réservé aux coachs PAF" },
 ];
 

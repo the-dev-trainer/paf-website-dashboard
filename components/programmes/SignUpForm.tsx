@@ -3,15 +3,21 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { joinProgramme, signUpToProgramme, type SignUpState } from "@/app/(site)/cours-en-ligne/actions";
+import { signUpForEbook } from "@/app/(site)/ebooks/actions";
 
 const button =
   "inline-flex min-h-12 w-full items-center justify-center rounded-full bg-purple px-6 text-[0.95rem] font-semibold text-ink transition-colors hover:bg-ink hover:text-white disabled:cursor-not-allowed disabled:bg-mist disabled:text-steel";
 
-/** Account creation for a new member. */
-export function SignUpForm({ slug }: { slug: string }) {
-  const [state, action, pending] = useActionState<SignUpState, FormData>(signUpToProgramme.bind(null, slug), {
-    status: "idle",
-  });
+/**
+ * Account creation for a new member: to follow the programme `slug`, or,
+ * with `ebook`, to buy that e-book (same online account).
+ */
+export function SignUpForm({ slug, ebook = false }: { slug: string; ebook?: boolean }) {
+  const [state, action, pending] = useActionState<SignUpState, FormData>(
+    (ebook ? signUpForEbook : signUpToProgramme).bind(null, slug),
+    { status: "idle" },
+  );
+  const loginHref = `/mon-programme/connexion?${ebook ? "ebook" : "programme"}=${slug}`;
   const [show, setShow] = useState(false);
   const err = state.errors ?? {};
   const v = state.values ?? {};
@@ -49,7 +55,7 @@ export function SignUpForm({ slug }: { slug: string }) {
           required
           minLength={8}
           error={err.password}
-          hint="Au moins 8 caractères. Il vous servira à retrouver vos vidéos."
+          hint={`Au moins 8 caractères. Il vous servira à retrouver ${ebook ? "vos e-books" : "vos vidéos"}.`}
         />
         <button
           type="button"
@@ -65,7 +71,7 @@ export function SignUpForm({ slug }: { slug: string }) {
         <p className="text-sm font-medium text-red-700" role="alert">
           {state.message}{" "}
           {state.existing && (
-            <Link href={`/mon-programme/connexion?programme=${slug}`} className="underline underline-offset-4">
+            <Link href={loginHref} className="underline underline-offset-4">
               Se connecter
             </Link>
           )}
@@ -76,7 +82,7 @@ export function SignUpForm({ slug }: { slug: string }) {
         {pending ? "Création du compte…" : "Créer mon compte et passer au paiement"}
       </button>
       <p className="text-center text-xs text-steel">
-        Vos informations servent uniquement à suivre votre programme et votre paiement.
+        Vos informations servent uniquement à suivre {ebook ? "votre achat" : "votre programme"} et votre paiement.
       </p>
     </form>
   );

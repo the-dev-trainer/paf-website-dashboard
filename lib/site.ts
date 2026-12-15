@@ -53,6 +53,9 @@ export const routes = {
   memberLogin: "/mon-programme/connexion",
   consultation: (slug: string) => `/consultations/${slug}`,
   programme: (slug: string) => `/cours-en-ligne/${slug}`,
+  /** E-books: PDF books bought once (separate from the online programmes). */
+  ebooks: "/ebooks",
+  ebook: (slug: string) => `/ebooks/${slug}`,
   shopCategory: (slug: string) => `/boutique/${slug}`,
 };
 
@@ -369,6 +372,7 @@ export const mainNav: NavItem[] = [
     })),
     overview: { label: "Voir tous les programmes", href: routes.programmes },
   },
+  { label: "E-books", href: routes.ebooks },
   {
     label: "Notre boutique",
     href: routes.boutique,

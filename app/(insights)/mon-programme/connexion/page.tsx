@@ -6,8 +6,8 @@ import { MemberLoginForm } from "@/components/programmes/member/MemberLoginForm"
 import { MARK } from "@/components/programmes/member/mark";
 
 export const metadata: Metadata = {
-  title: "Cours en ligne",
-  description: "Connexion aux programmes en ligne Peak Athletic Force.",
+  title: "Cours en ligne & e-books",
+  description: "Connexion aux programmes en ligne et aux e-books Peak Athletic Force.",
 };
 
 export default function MemberLoginPage({ searchParams }: PageProps<"/mon-programme/connexion">) {
@@ -27,7 +27,7 @@ export default function MemberLoginPage({ searchParams }: PageProps<"/mon-progra
           <p className="text-[0.8rem] font-medium tracking-wide text-white/60">Cours en ligne</p>
           <h1 className="mt-3 text-[2.6rem] leading-[1.05] font-semibold tracking-[-0.02em]">Vos vidéos, mois après mois</h1>
           <p className="mt-5 text-[0.95rem] leading-relaxed text-white/70">
-            Retrouvez les séances de votre programme, votre accès et vos paiements.
+            Retrouvez les séances de votre programme, vos e-books et vos paiements.
           </p>
         </div>
         <p className="relative text-xs text-white/45">Votre accès est personnel, ne partagez pas vos identifiants.</p>
@@ -40,11 +40,13 @@ export default function MemberLoginPage({ searchParams }: PageProps<"/mon-progra
             <span className="text-sm font-semibold">Cours en ligne</span>
           </div>
           <h2 className="text-[1.6rem] font-semibold tracking-[-0.015em]">Connexion</h2>
-          <p className="mt-1.5 mb-8 text-sm text-in-muted">Pour les cours en ligne : l’e-mail et le mot de passe choisis à votre inscription.</p>
+          <p className="mt-1.5 mb-8 text-sm text-in-muted">
+            Cours en ligne et e-books : l’e-mail et le mot de passe choisis à votre inscription.
+          </p>
           <Suspense fallback={<div className="h-72" />}>
             <RefusedNoticeInner
               searchParams={searchParams}
-              message="Ce compte ne suit pas de programme en ligne. Inscrivez-vous depuis la page d’un programme."
+              message="Ce compte n’est pas un compte de cours en ligne ou d’e-books. Créez-le depuis la page d’un programme ou d’un e-book."
             />
             <Form searchParams={searchParams} />
           </Suspense>
@@ -52,6 +54,10 @@ export default function MemberLoginPage({ searchParams }: PageProps<"/mon-progra
             Pas encore inscrit ?{" "}
             <Link href="/#programmes" className="font-medium text-in-muted underline-offset-4 hover:text-in-fg hover:underline">
               Voir les programmes
+            </Link>
+            {" · "}
+            <Link href="/ebooks" className="font-medium text-in-muted underline-offset-4 hover:text-in-fg hover:underline">
+              E-books
             </Link>
             {" · "}
             <Link href="/espace-client/connexion" className="font-medium text-in-muted underline-offset-4 hover:text-in-fg hover:underline">
@@ -70,5 +76,10 @@ export default function MemberLoginPage({ searchParams }: PageProps<"/mon-progra
 
 function Form({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = use(searchParams);
-  return <MemberLoginForm programme={typeof params.programme === "string" ? params.programme : undefined} />;
+  return (
+    <MemberLoginForm
+      programme={typeof params.programme === "string" ? params.programme : undefined}
+      ebook={typeof params.ebook === "string" ? params.ebook : undefined}
+    />
+  );
 }

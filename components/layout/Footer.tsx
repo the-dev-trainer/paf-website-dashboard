@@ -127,7 +127,7 @@ export function Footer() {
             <ul className="mt-5 space-y-3">
               {[
                 { href: routes.clientLogin, label: "Espace client (centre)" },
-                { href: routes.memberLogin, label: "Cours en ligne" },
+                { href: routes.memberLogin, label: "Cours en ligne & e-books" },
                 { href: routes.login, label: "Espace coach" },
               ].map((l) => (
                 <li key={l.href}>

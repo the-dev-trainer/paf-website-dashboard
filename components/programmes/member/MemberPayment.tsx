@@ -1,18 +1,34 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { declareProgrammePayment, type MemberPaymentState } from "@/app/(insights)/mon-programme/actions";
+import { declareEbookPayment, declareProgrammePayment, type MemberPaymentState } from "@/app/(insights)/mon-programme/actions";
 import { btn, inputCls } from "@/components/insights/ui";
 import type { PaymentMethod } from "@/lib/insights/types";
 import { PAYMENT_METHODS, PAYMENT_NUMBER } from "@/lib/payment";
 import { REFERENCE } from "@/lib/programmes/model";
 
-/** Payment instructions and the field for the transaction reference. */
-export function MemberPayment({ slug, price, initialMethod }: { slug: string; price: string; initialMethod?: PaymentMethod }) {
-  const [method, setMethod] = useState<PaymentMethod>(initialMethod ?? "wave");
-  const [state, action, pending] = useActionState<MemberPaymentState, FormData>(declareProgrammePayment.bind(null, slug), {
-    status: "idle",
-  });
+/**
+ * Payment instructions and the field for the transaction reference: for the
+ * next month of the programme `slug`, or, with `ebook`, for that e-book
+ * (Wave only).
+ */
+export function MemberPayment({
+  slug,
+  price,
+  initialMethod,
+  ebook = false,
+}: {
+  slug: string;
+  price: string;
+  initialMethod?: PaymentMethod;
+  ebook?: boolean;
+}) {
+  const methods = ebook ? PAYMENT_METHODS.filter((m) => m.id === "wave") : PAYMENT_METHODS;
+  const [method, setMethod] = useState<PaymentMethod>(ebook ? "wave" : (initialMethod ?? "wave"));
+  const [state, action, pending] = useActionState<MemberPaymentState, FormData>(
+    (ebook ? declareEbookPayment : declareProgrammePayment).bind(null, slug),
+    { status: "idle" },
+  );
   const [reference, setReference] = useState("");
   const current = PAYMENT_METHODS.find((m) => m.id === method)!;
   const ready = REFERENCE.test(reference.trim());
@@ -23,7 +39,7 @@ export function MemberPayment({ slug, price, initialMethod }: { slug: string; pr
       <fieldset>
         <legend className="mb-2 text-[0.8rem] font-medium">Mode de paiement</legend>
         <div className="grid grid-cols-2 gap-2">
-          {PAYMENT_METHODS.map((m) => (
+          {methods.map((m) => (
             <label
               key={m.id}
               className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-in-border px-3 text-sm font-medium transition-colors hover:bg-in-subtle has-checked:border-in-accent has-checked:bg-in-accent-soft"
@@ -74,7 +90,7 @@ export function MemberPayment({ slug, price, initialMethod }: { slug: string; pr
           {current.steps.map((step, i) => (
             <li key={step} className="flex gap-2.5">
               <span className="w-4 shrink-0 text-right font-semibold text-in-fg tabular-nums">{i + 1}.</span>
-              {step.replace("de la consultation", "du mois")}
+              {step.replace("de la consultation", ebook ? "de l’e-book" : "du mois")}
             </li>
           ))}
         </ol>
