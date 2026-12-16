@@ -6,6 +6,7 @@ import { coachForUser } from "@/lib/insights/auth/dal";
 import { setRole } from "@/lib/insights/auth/roles";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loginSchema } from "@/lib/validation";
+import { allow, allowIp, TOO_MANY } from "@/lib/security/rate-limit";
 
 export type LoginState = { status: "idle" | "error"; message?: string; email?: string };
 
@@ -20,6 +21,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
   const password = String(formData.get("password") ?? "");
   const input = loginSchema.safeParse({ email, password });
   if (!input.success) return { status: "error", message: input.error.issues[0].message, email };
+  if (!(await allowIp("login")) || !(await allow("loginEmail", email))) return { status: "error", message: TOO_MANY, email };
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });

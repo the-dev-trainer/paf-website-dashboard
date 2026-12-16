@@ -6,6 +6,8 @@ import { bookPublicConsultation, declarePayment } from "@/lib/insights/services/
 import { isPaymentMethod } from "@/lib/payment";
 import { consultations } from "@/lib/site";
 import { bookingSchema, fieldErrors, formValues, zToken } from "@/lib/validation";
+import { allowIp, TOO_MANY } from "@/lib/security/rate-limit";
+import { BOT_CHECK_FAILED, verifyTurnstile } from "@/lib/security/turnstile";
 
 export type BookingField = "firstName" | "lastName" | "phone" | "email" | "reason" | "slot" | "paymentMethod";
 
@@ -44,6 +46,8 @@ export async function bookConsultation(_prev: BookingState, fd: FormData): Promi
     return { status: "error", message: "Vérifiez les champs indiqués.", errors, values };
   }
   const booking = input.data;
+  if (!(await allowIp("booking"))) return { status: "error", message: TOO_MANY, values };
+  if (!(await verifyTurnstile(fd))) return { status: "error", message: BOT_CHECK_FAILED, values };
 
   let token: string;
   try {
@@ -67,6 +71,7 @@ export type PaymentState = { status: "idle" | "error"; message?: string; referen
 /** The client gives the reference of their Wave / Orange Money transaction. */
 export async function declarePaymentAction(token: string, _prev: PaymentState, fd: FormData): Promise<PaymentState> {
   if (!zToken.safeParse(token).success) return { status: "error", message: "Lien de réservation invalide." };
+  if (!(await allowIp("paymentRef"))) return { status: "error", message: TOO_MANY };
   const method = text(fd, "paymentMethod", 20);
   const reference = text(fd, "reference", 60);
   if (!isPaymentMethod(method)) return { status: "error", message: "Choisissez Wave ou Orange Money.", reference };

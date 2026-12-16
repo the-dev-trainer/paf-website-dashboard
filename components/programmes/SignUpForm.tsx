@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { joinProgramme, signUpToProgramme, type SignUpState } from "@/app/(site)/cours-en-ligne/actions";
 import { signUpForEbook } from "@/app/(site)/ebooks/actions";
+import { Turnstile } from "@/components/security/Turnstile";
 
 const button =
   "inline-flex min-h-12 w-full items-center justify-center rounded-full bg-purple px-6 text-[0.95rem] font-semibold text-ink transition-colors hover:bg-ink hover:text-white disabled:cursor-not-allowed disabled:bg-mist disabled:text-steel";
@@ -77,6 +78,8 @@ export function SignUpForm({ slug, ebook = false }: { slug: string; ebook?: bool
           )}
         </p>
       )}
+
+      <Turnstile resetKey={state} />
 
       <button type="submit" disabled={pending} className={`${button} mt-2`}>
         {pending ? "Création du compte…" : "Créer mon compte et passer au paiement"}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Turnstile } from "@/components/security/Turnstile";
 import { useActionState, useMemo, useState } from "react";
 import { bookConsultation, type BookingState } from "@/app/(site)/consultations/actions";
 import { PAYMENT_METHODS, PAYMENT_NUMBER } from "@/lib/payment";
@@ -277,6 +278,8 @@ export function BookingWidget({ now, taken, price, consultation, professional }:
             {state.message}
           </p>
         )}
+
+        <Turnstile resetKey={state} />
 
         <button
           type="submit"

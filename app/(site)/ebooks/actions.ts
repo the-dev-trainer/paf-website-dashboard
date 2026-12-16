@@ -8,6 +8,8 @@ import { ServiceError } from "@/lib/insights/services/errors";
 import { signUpMember } from "@/lib/programmes/service";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { fieldErrors, formValues, signUpSchema } from "@/lib/validation";
+import { allowIp, TOO_MANY } from "@/lib/security/rate-limit";
+import { BOT_CHECK_FAILED, verifyTurnstile } from "@/lib/security/turnstile";
 
 const text = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max);
 
@@ -31,6 +33,8 @@ export async function signUpForEbook(slug: string, _prev: SignUpState, fd: FormD
   if (!input.success)
     return { status: "error", message: "Vérifiez les champs indiqués.", errors: fieldErrors(input.error), values };
   const { password, ...account } = input.data;
+  if (!(await allowIp("signup"))) return { status: "error", message: TOO_MANY, values };
+  if (!(await verifyTurnstile(fd))) return { status: "error", message: BOT_CHECK_FAILED, values };
 
   try {
     await signUpMember({ ...account, password });

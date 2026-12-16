@@ -11,6 +11,7 @@ import { signRecapAsClient } from "@/lib/insights/services/recaps";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { INVALID, isValid, loginSchema, parsed, zId } from "@/lib/validation";
 import { z } from "zod";
+import { allow, allowIp, TOO_MANY } from "@/lib/security/rate-limit";
 
 const feedbackInput = z.object({
   sessionId: zId,
@@ -26,6 +27,7 @@ export async function clientSignIn(_prev: ClientLoginState, formData: FormData):
   const password = String(formData.get("password") ?? "");
   const input = loginSchema.safeParse({ email, password });
   if (!input.success) return { status: "error", message: input.error.issues[0].message, email };
+  if (!(await allowIp("login")) || !(await allow("loginEmail", email))) return { status: "error", message: TOO_MANY, email };
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });

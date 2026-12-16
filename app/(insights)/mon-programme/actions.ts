@@ -11,6 +11,7 @@ import { REFERENCE } from "@/lib/programmes/model";
 import { isProgramme, memberByUserId, requireMember, submitPayment } from "@/lib/programmes/service";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { INVALID, isValid, loginSchema, zSlug } from "@/lib/validation";
+import { allow, allowIp, TOO_MANY } from "@/lib/security/rate-limit";
 
 export type MemberLoginState = { status: "idle" | "error"; message?: string; email?: string };
 
@@ -21,6 +22,7 @@ export async function memberSignIn(_prev: MemberLoginState, fd: FormData): Promi
   const ebook = String(fd.get("ebook") ?? "");
   const input = loginSchema.safeParse({ email, password });
   if (!input.success) return { status: "error", message: input.error.issues[0].message, email };
+  if (!(await allowIp("login")) || !(await allow("loginEmail", email))) return { status: "error", message: TOO_MANY, email };
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -60,6 +62,7 @@ export async function declareProgrammePayment(
 ): Promise<MemberPaymentState> {
   const member = await requireMember();
   if (!isValid(zSlug, slug)) return { status: "error", message: INVALID };
+  if (!(await allowIp("paymentRef"))) return { status: "error", message: TOO_MANY };
   const method = String(fd.get("paymentMethod") ?? "");
   const reference = String(fd.get("reference") ?? "").trim().slice(0, 60);
   if (!isPaymentMethod(method)) return { status: "error", message: "Choisissez Wave ou Orange Money.", reference };
@@ -83,6 +86,7 @@ export async function declareProgrammePayment(
 export async function declareEbookPayment(slug: string, _prev: MemberPaymentState, fd: FormData): Promise<MemberPaymentState> {
   const member = await requireMember();
   if (!isValid(zSlug, slug)) return { status: "error", message: INVALID };
+  if (!(await allowIp("paymentRef"))) return { status: "error", message: TOO_MANY };
   const reference = String(fd.get("reference") ?? "").trim().slice(0, 60);
   if (!REFERENCE.test(reference))
     return { status: "error", message: "Saisissez la référence de la transaction Wave (lettres et chiffres).", reference };
