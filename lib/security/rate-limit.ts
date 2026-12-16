@@ -48,12 +48,14 @@ export async function allow(name: LimitName, id: string): Promise<boolean> {
   const key = hash(`${name}:${id.toLowerCase()}`);
   const since = new Date(Date.now() - windowSec * 1000).toISOString();
 
+  // Not a head request: those hide errors such as a missing table.
   const { count, error } = await db
     .from("rate_limit_hits")
-    .select("id", { count: "exact", head: true })
+    .select("id", { count: "exact" })
     .eq("bucket", name)
     .eq("key", key)
-    .gte("created_at", since);
+    .gte("created_at", since)
+    .limit(1);
   if (error) {
     if (!warned) console.warn("[rate-limit] disabled:", error.message);
     warned = true;
@@ -61,7 +63,8 @@ export async function allow(name: LimitName, id: string): Promise<boolean> {
   }
   if ((count ?? 0) >= max) return false;
 
-  await db.from("rate_limit_hits").insert({ bucket: name, key });
+  const insert = await db.from("rate_limit_hits").insert({ bucket: name, key });
+  if (insert.error) console.warn("[rate-limit]", insert.error.message);
   // Now and then, forget attempts older than a day.
   if (Math.random() < 0.02)
     await db.from("rate_limit_hits").delete().lt("created_at", new Date(Date.now() - 86_400_000).toISOString());
