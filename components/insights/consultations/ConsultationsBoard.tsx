@@ -335,10 +335,10 @@ export function ConsultationsBoard({
         )}
       </section>
 
-      <InsufficientDialog key={insufficient?.id ?? "closed"} row={insufficient} onClose={() => setInsufficient(null)} />
+      <InsufficientDialog key={`insufficient-${insufficient?.id ?? "closed"}`} row={insufficient} onClose={() => setInsufficient(null)} />
 
       <ConsultationDialog
-        key={typeof editing === "string" ? editing : (editing?.id ?? "closed")}
+        key={`edit-${typeof editing === "string" ? editing : (editing?.id ?? "closed")}`}
         editing={editing}
         onClose={() => setEditing(null)}
         today={today}

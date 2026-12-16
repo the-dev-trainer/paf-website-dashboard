@@ -514,7 +514,5 @@ export const contact = {
 
 export const socials: { label: string; handle: string; href: string | null }[] = [
   { label: "Instagram", handle: "@peak_athletic_force", href: "https://www.instagram.com/peak_athletic_force/" },
-  { label: "TikTok", handle: "[à confirmer]", href: null },
-  { label: "YouTube", handle: "[à confirmer]", href: null },
-  { label: "LinkedIn", handle: "[à confirmer]", href: null },
+  { label: "TikTok", handle: "@peak.athletic.for", href: "https://www.tiktok.com/@peak.athletic.for" },
 ];
