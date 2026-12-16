@@ -1,0 +1,23 @@
+# Dependabot: weekly pull requests for outdated or vulnerable packages.
+# Security fixes are opened as soon as an advisory is published.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Africa/Dakar
+    open-pull-requests-limit: 5
+    groups:
+      # Minor and patch updates together in one pull request.
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Major versions change APIs: update them on purpose, not automatically.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
