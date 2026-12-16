@@ -6,7 +6,8 @@ import { renewPackAction } from "@/app/(insights)/insights/actions";
 import { ClientAccess } from "@/components/insights/clients/ClientAccess";
 import { PlannedSessions } from "@/components/insights/clients/PlannedSessions";
 import { RenewPack } from "@/components/insights/clients/RenewPack";
-import { SessionHistory } from "@/components/insights/clients/SessionHistory";
+import type { TrainingSession } from "@/lib/insights/types";
+import { SessionHistory, type SessionView } from "@/components/insights/clients/SessionHistory";
 import { RatingBadge } from "@/components/insights/clients/SessionFeedback";
 import { SessionRecorder } from "@/components/insights/clients/SessionRecorder";
 import { FlashToast } from "@/components/insights/FlashToast";
@@ -206,7 +207,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
             })()}
           >
             <SessionHistory
-              sessions={history}
+              sessions={history.map((s) => sessionView(s, showFeedback))}
               total={pack?.totalSessions ?? 0}
               clientHasAccess={access.active}
               showFeedback={showFeedback}
@@ -387,4 +388,24 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
       </div>
     </>
   );
+}
+
+/** Only what the history shows; feedback and ratings only for those allowed to see them. */
+function sessionView(s: TrainingSession, showFeedback: boolean): SessionView {
+  const hasFeedback = s.feedbackRating !== null || !!s.feedbackExperience || !!s.feedbackDiscomfort;
+  return {
+    id: s.id,
+    performedOn: s.performedOn,
+    recordedAt: s.recordedAt,
+    status: s.status,
+    voidedAt: s.voidedAt,
+    voidReason: s.voidReason,
+    clientSignedAt: s.clientSignedAt,
+    clientChangedFeedback: s.clientChangedFeedback,
+    feedbackExperience: showFeedback ? s.feedbackExperience : null,
+    feedbackDiscomfort: showFeedback ? s.feedbackDiscomfort : null,
+    feedbackRating: showFeedback ? s.feedbackRating : null,
+    feedbackRatingByCoach: showFeedback ? s.feedbackRatingByCoach : null,
+    hasFeedback,
+  };
 }

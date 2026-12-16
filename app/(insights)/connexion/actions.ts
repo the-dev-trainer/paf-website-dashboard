@@ -5,10 +5,9 @@ import { wrongDoorMessage } from "@/lib/auth/account-kind";
 import { coachForUser } from "@/lib/insights/auth/dal";
 import { setRole } from "@/lib/insights/auth/roles";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { loginSchema } from "@/lib/validation";
 
 export type LoginState = { status: "idle" | "error"; message?: string; email?: string };
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Only internal dashboard paths are accepted as a return destination. */
 const safeNext = (v: FormDataEntryValue | null) => {
@@ -19,8 +18,8 @@ const safeNext = (v: FormDataEntryValue | null) => {
 export async function signIn(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
-  if (!EMAIL.test(email)) return { status: "error", message: "Saisissez une adresse e-mail valide.", email };
-  if (!password) return { status: "error", message: "Saisissez votre mot de passe.", email };
+  const input = loginSchema.safeParse({ email, password });
+  if (!input.success) return { status: "error", message: input.error.issues[0].message, email };
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });

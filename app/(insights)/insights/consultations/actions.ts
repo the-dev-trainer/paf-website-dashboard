@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { finalizeDossier, openDossier, reopenDossier, saveDossierAnswers, sendReport } from "@/lib/insights/services/dossiers";
 import { ServiceError } from "@/lib/insights/services/errors";
+import { INVALID, isValid, zId } from "@/lib/validation";
 
 /**
  * The consultation dossier and its compte rendu. Consultations are for admins
@@ -18,7 +19,8 @@ function toMessage(error: unknown): string {
   return "Une erreur inattendue est survenue. Réessayez dans un instant.";
 }
 
-async function admin() {
+async function admin(...ids: string[]) {
+  if (!ids.every((id) => isValid(zId, id))) throw new ServiceError(INVALID);
   const coach = await requireCoach();
   if (!coach.isAdmin) throw new ServiceError("Action réservée aux administrateurs.");
   return coach;
@@ -29,7 +31,7 @@ const invalidate = () => revalidatePath("/insights", "layout");
 /** Creates the dossier of a consultation (pre-filled) if it does not exist yet. */
 export async function openDossierAction(consultationId: string): Promise<DossierResult> {
   try {
-    await openDossier(await admin(), consultationId);
+    await openDossier(await admin(consultationId), consultationId);
   } catch (e) {
     return { ok: false, message: toMessage(e) };
   }
@@ -40,7 +42,7 @@ export async function openDossierAction(consultationId: string): Promise<Dossier
 /** Autosave: called a moment after each change. Does not re-render the dashboard. */
 export async function saveDossierAction(dossierId: string, answers: unknown): Promise<DossierResult> {
   try {
-    await admin();
+    await admin(dossierId);
     return { ok: true, savedAt: await saveDossierAnswers(dossierId, answers) };
   } catch (e) {
     return { ok: false, message: toMessage(e) };
@@ -49,7 +51,7 @@ export async function saveDossierAction(dossierId: string, answers: unknown): Pr
 
 export async function finalizeDossierAction(dossierId: string, answers: unknown): Promise<DossierResult> {
   try {
-    await finalizeDossier(await admin(), dossierId, answers);
+    await finalizeDossier(await admin(dossierId), dossierId, answers);
   } catch (e) {
     return { ok: false, message: toMessage(e) };
   }
@@ -59,7 +61,7 @@ export async function finalizeDossierAction(dossierId: string, answers: unknown)
 
 export async function reopenDossierAction(dossierId: string): Promise<DossierResult> {
   try {
-    await admin();
+    await admin(dossierId);
     await reopenDossier(dossierId);
   } catch (e) {
     return { ok: false, message: toMessage(e) };
@@ -71,7 +73,7 @@ export async function reopenDossierAction(dossierId: string): Promise<DossierRes
 export async function sendReportAction(consultationId: string, to: string): Promise<DossierResult> {
   let address: string;
   try {
-    address = await sendReport(await admin(), consultationId, String(to ?? ""));
+    address = await sendReport(await admin(consultationId), consultationId, String(to ?? "").slice(0, 200));
   } catch (e) {
     return { ok: false, message: toMessage(e) };
   }

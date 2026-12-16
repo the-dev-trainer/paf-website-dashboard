@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ServiceError } from "@/lib/insights/services/errors";
 import { currentMember, enroll, isProgramme, signUpMember } from "@/lib/programmes/service";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { fieldErrors, formValues, signUpSchema } from "@/lib/validation";
 
 export type SignUpField = "firstName" | "lastName" | "phone" | "email" | "password";
 
@@ -17,7 +18,6 @@ export type SignUpState = {
   existing?: boolean;
 };
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const text = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max);
 
 /** A visitor creates their account and signs up to the programme, then goes on to pay. */
@@ -32,21 +32,13 @@ export async function signUpToProgramme(slug: string, _prev: SignUpState, fd: Fo
     phone: text(fd, "phone", 30),
     email: text(fd, "email", 120).toLowerCase(),
   };
-  const password = String(fd.get("password") ?? "");
-
-  const errors: SignUpState["errors"] = {};
-  if (!values.firstName) errors.firstName = "Indiquez votre prénom.";
-  if (!values.lastName) errors.lastName = "Indiquez votre nom.";
-  const digits = values.phone.replace(/\D/g, "");
-  if (digits.length < 8 || digits.length > 15 || !/^[+\d\s().-]+$/.test(values.phone))
-    errors.phone = "Indiquez un numéro de téléphone valide.";
-  if (!EMAIL.test(values.email)) errors.email = "Indiquez une adresse e-mail valide.";
-  if (password.length < 8) errors.password = "Au moins 8 caractères.";
-  else if (password.length > 72) errors.password = "72 caractères maximum.";
-  if (Object.keys(errors).length) return { status: "error", message: "Vérifiez les champs indiqués.", errors, values };
+  const input = signUpSchema.safeParse(formValues(fd));
+  if (!input.success)
+    return { status: "error", message: "Vérifiez les champs indiqués.", errors: fieldErrors(input.error), values };
+  const { password, ...account } = input.data;
 
   try {
-    await signUpMember({ ...values, password, programmeSlug: slug });
+    await signUpMember({ ...account, password, programmeSlug: slug });
   } catch (e) {
     if (e instanceof ServiceError)
       return { status: "error", message: e.message, values, existing: /connectez-vous/.test(e.message) };
@@ -55,13 +47,14 @@ export async function signUpToProgramme(slug: string, _prev: SignUpState, fd: Fo
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: values.email, password });
+  const { error } = await supabase.auth.signInWithPassword({ email: account.email, password });
   if (error) redirect(`/mon-programme/connexion?programme=${slug}`);
   redirect(`/mon-programme/${slug}`);
 }
 
 /** A signed-in member adds another programme. */
 export async function joinProgramme(slug: string) {
+  if (!isProgramme(slug)) redirect("/#programmes");
   const member = await currentMember();
   if (!member) redirect(`/mon-programme/connexion?programme=${slug}`);
   await enroll(member, slug);

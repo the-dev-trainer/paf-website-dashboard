@@ -78,8 +78,8 @@ body {
   background: linear-gradient(160deg, #e6e0f8, #dedde2);
 }
 
-/* Scroll reveal. The `js` class is set inline, so content stays visible without JS. */
-.js [data-reveal] {
+/* Scroll reveal. Without JS, a <noscript> style in the root layout keeps content visible. */
+[data-reveal] {
   opacity: 0;
   transform: translate3d(0, 14px, 0);
   transition:
@@ -87,7 +87,7 @@ body {
     transform 0.8s var(--ease-out-soft);
   transition-delay: var(--reveal-delay, 0ms);
 }
-.js [data-reveal].is-visible {
+[data-reveal].is-visible {
   opacity: 1;
   transform: none;
 }
@@ -148,7 +148,7 @@ body {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
-  .js [data-reveal] { opacity: 1; transform: none; }
+  [data-reveal] { opacity: 1; transform: none; }
 }
 
 /* ================================================================== */

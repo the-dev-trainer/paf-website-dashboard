@@ -10,18 +10,17 @@ import { submitEbookPurchase } from "@/lib/ebooks/service";
 import { REFERENCE } from "@/lib/programmes/model";
 import { isProgramme, memberByUserId, requireMember, submitPayment } from "@/lib/programmes/service";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { INVALID, isValid, loginSchema, zSlug } from "@/lib/validation";
 
 export type MemberLoginState = { status: "idle" | "error"; message?: string; email?: string };
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function memberSignIn(_prev: MemberLoginState, fd: FormData): Promise<MemberLoginState> {
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   const password = String(fd.get("password") ?? "");
   const programme = String(fd.get("programme") ?? "");
   const ebook = String(fd.get("ebook") ?? "");
-  if (!EMAIL.test(email)) return { status: "error", message: "Saisissez une adresse e-mail valide.", email };
-  if (!password) return { status: "error", message: "Saisissez votre mot de passe.", email };
+  const input = loginSchema.safeParse({ email, password });
+  if (!input.success) return { status: "error", message: input.error.issues[0].message, email };
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -60,6 +59,7 @@ export async function declareProgrammePayment(
   fd: FormData,
 ): Promise<MemberPaymentState> {
   const member = await requireMember();
+  if (!isValid(zSlug, slug)) return { status: "error", message: INVALID };
   const method = String(fd.get("paymentMethod") ?? "");
   const reference = String(fd.get("reference") ?? "").trim().slice(0, 60);
   if (!isPaymentMethod(method)) return { status: "error", message: "Choisissez Wave ou Orange Money.", reference };
@@ -82,6 +82,7 @@ export async function declareProgrammePayment(
  */
 export async function declareEbookPayment(slug: string, _prev: MemberPaymentState, fd: FormData): Promise<MemberPaymentState> {
   const member = await requireMember();
+  if (!isValid(zSlug, slug)) return { status: "error", message: INVALID };
   const reference = String(fd.get("reference") ?? "").trim().slice(0, 60);
   if (!REFERENCE.test(reference))
     return { status: "error", message: "Saisissez la référence de la transaction Wave (lettres et chiffres).", reference };

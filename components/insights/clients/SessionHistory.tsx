@@ -4,6 +4,13 @@ import { useActionState, useState } from "react";
 import { voidSessionAction, type FormState } from "@/app/(insights)/insights/actions";
 import { formatDate, formatRelative } from "@/lib/insights/domain/dates";
 import type { TrainingSession } from "@/lib/insights/types";
+
+/**
+ * What the browser receives for one session. Without the right to see
+ * feedback (non-admin coaches), the answers and ratings are left out on the
+ * server, not just hidden: see `sessionView`.
+ */
+export type SessionView = Omit<TrainingSession, "requestId" | "coachId" | "clientId" | "packId"> & { hasFeedback: boolean };
 import { Dialog } from "../Dialog";
 import { IconCheck, IconSessions, IconUndo } from "../icons";
 import { btn, EmptyState, inputCls } from "../ui";
@@ -16,14 +23,14 @@ export function SessionHistory({
   clientHasAccess,
   showFeedback,
 }: {
-  sessions: TrainingSession[];
+  sessions: SessionView[];
   total: number;
   /** Ratings and written feedback: admins only. */
   showFeedback: boolean;
   /** Whether the client can sign in to their space to sign their feedback. */
   clientHasAccess: boolean;
 }) {
-  const [target, setTarget] = useState<TrainingSession | null>(null);
+  const [target, setTarget] = useState<SessionView | null>(null);
 
   // Number completed sessions in chronological order (voided ones are not counted).
   const order = new Map<string, number>();
@@ -66,7 +73,7 @@ export function SessionHistory({
                 {showFeedback && s.feedbackRating !== null && !voided && (
                   <RatingBadge rating={s.feedbackRating} withLabel={false} />
                 )}
-                {s.feedbackRating !== null && !voided && <SignatureStatus session={s} clientHasAccess={clientHasAccess} />}
+                {s.hasFeedback && !voided && <SignatureStatus session={s} clientHasAccess={clientHasAccess} />}
                 {!voided && !s.clientSignedAt && (
                   <button type="button" onClick={() => setTarget(s)} className={btn("ghost", "sm")}>
                     <IconUndo className="h-4 w-4" />
@@ -102,7 +109,7 @@ export function SessionHistory({
   );
 }
 
-function SignatureStatus({ session, clientHasAccess }: { session: TrainingSession; clientHasAccess: boolean }) {
+function SignatureStatus({ session, clientHasAccess }: { session: SessionView; clientHasAccess: boolean }) {
   if (session.clientSignedAt)
     return (
       <span
@@ -129,7 +136,7 @@ function SignatureStatus({ session, clientHasAccess }: { session: TrainingSessio
   );
 }
 
-function VoidDialog({ session, onClose }: { session: TrainingSession | null; onClose: () => void }) {
+function VoidDialog({ session, onClose }: { session: SessionView | null; onClose: () => void }) {
   const toast = useToast();
   const [state, action, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
     const result = await voidSessionAction(prev, fd);

@@ -9,16 +9,23 @@ import { ServiceError } from "@/lib/insights/services/errors";
 import { signSessionFeedback } from "@/lib/insights/services/feedback";
 import { signRecapAsClient } from "@/lib/insights/services/recaps";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { INVALID, isValid, loginSchema, parsed, zId } from "@/lib/validation";
+import { z } from "zod";
+
+const feedbackInput = z.object({
+  sessionId: zId,
+  experience: z.string().max(5000),
+  discomfort: z.string().max(5000),
+  rating: z.number().int().min(0).max(10),
+});
 
 export type ClientLoginState = { status: "idle" | "error"; message?: string; email?: string };
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function clientSignIn(_prev: ClientLoginState, formData: FormData): Promise<ClientLoginState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
-  if (!EMAIL.test(email)) return { status: "error", message: "Saisissez une adresse e-mail valide.", email };
-  if (!password) return { status: "error", message: "Saisissez votre mot de passe.", email };
+  const input = loginSchema.safeParse({ email, password });
+  if (!input.success) return { status: "error", message: input.error.issues[0].message, email };
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -49,6 +56,7 @@ export type CancelState = { ok: boolean; message: string; locked?: boolean };
 
 export async function cancelMyBookingAction(bookingId: string): Promise<CancelState> {
   const client = await requireClient();
+  if (!isValid(zId, bookingId)) return { ok: false, message: INVALID };
   try {
     const r = await cancelBookingAsClient(client, bookingId);
     revalidatePath("/espace-client");
@@ -78,8 +86,10 @@ export async function signFeedbackAction(input: {
   rating: number;
 }): Promise<SignState> {
   const client = await requireClient();
+  const data = parsed(feedbackInput, input);
+  if (!data) return { ok: false, message: INVALID };
   try {
-    const r = await signSessionFeedback(client, input);
+    const r = await signSessionFeedback(client, data);
     revalidatePath("/espace-client");
     // Coaches see the signed rating, the averages and any alert.
     revalidatePath("/insights", "layout");
@@ -94,6 +104,7 @@ export async function signFeedbackAction(input: {
 /** The client signs the recap of a finished pack. Their coach signs it next. */
 export async function signRecapAsClientAction(packId: string): Promise<SignState> {
   const client = await requireClient();
+  if (!isValid(zId, packId)) return { ok: false, message: INVALID };
   try {
     await signRecapAsClient(client, packId);
     revalidatePath("/espace-client");

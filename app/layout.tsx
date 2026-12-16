@@ -37,8 +37,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="fr" className={`${archivo.variable} antialiased`} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
-        {/* Enables scroll-reveal styles only when JS runs (content stays visible otherwise). */}
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+        {/* Scroll-reveal hides content until it scrolls into view; without JS, keep it visible. */}
+        <noscript>
+          <style>{"[data-reveal]{opacity:1!important;transform:none!important}"}</style>
+        </noscript>
       </head>
       <body className="min-h-svh">{children}
       </body>

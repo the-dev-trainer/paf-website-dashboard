@@ -1,8 +1,8 @@
 "use server";
 
-export type NewsletterState = { status: "idle" | "error" | "pending-setup"; message?: string };
+import { newsletterSchema } from "@/lib/validation";
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export type NewsletterState = { status: "idle" | "error" | "pending-setup"; message?: string };
 
 /**
  * Newsletter sign-up.
@@ -12,10 +12,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * connected nothing is stored, and the visitor is told so honestly.
  */
 export async function subscribe(_prev: NewsletterState, formData: FormData): Promise<NewsletterState> {
-  const email = String(formData.get("email") ?? "").trim();
-  if (!EMAIL.test(email)) {
-    return { status: "error", message: "Cette adresse e-mail ne semble pas valide." };
-  }
+  const input = newsletterSchema.safeParse({ email: formData.get("email") ?? "" });
+  if (!input.success) return { status: "error", message: input.error.issues[0].message };
   return {
     status: "pending-setup",
     message: "Merci ! Les inscriptions ouvrent très bientôt, revenez nous voir.",

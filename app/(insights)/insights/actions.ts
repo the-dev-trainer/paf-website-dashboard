@@ -28,6 +28,20 @@ import type { Coach } from "@/lib/insights/types";
 import { createClientAccount, setClientPassword, setPortalActive } from "@/lib/insights/services/client-access";
 import { parseClientForm, parseConsultationForm, type FieldErrors } from "@/lib/insights/services/validation";
 import type { ConsultationStatus } from "@/lib/insights/types";
+import { z } from "zod";
+import { INVALID, isValid, parsed, zAmount, zId } from "@/lib/validation";
+
+const recordInput = z.object({
+  clientId: zId,
+  packId: zId,
+  requestId: z.string().min(8).max(100),
+  performedOn: z.iso.date(),
+  feedback: z.object({
+    experience: z.string().max(5000),
+    discomfort: z.string().max(5000),
+    rating: z.number().int().min(0).max(10),
+  }),
+});
 
 export type FormState = { ok?: boolean; message?: string; errors?: FieldErrors };
 
@@ -50,6 +64,7 @@ const coachIds = async (actor: Coach) =>
 
 /** Null if `actor` may work on the client, otherwise the message to show. */
 async function onClient(actor: Coach, clientId: string): Promise<string | null> {
+  if (!isValid(zId, clientId)) return INVALID;
   try {
     await clientForCoach(actor, clientId);
     return null;
@@ -134,6 +149,9 @@ export async function recordSessionAction(input: {
   feedback: { experience: string; discomfort: string; rating: number };
 }): Promise<RecordState> {
   const coach = await requireCoach();
+  const data = parsed(recordInput, input);
+  if (!data) return { ok: false, message: INVALID };
+  input = data;
   const denied = await onClient(coach, input.clientId);
   if (denied) return { ok: false, message: denied };
   try {
@@ -160,6 +178,7 @@ export async function recordSessionAction(input: {
 export async function voidSessionAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const coach = await requireCoach();
   const sessionId = String(fd.get("sessionId") ?? "");
+  if (!isValid(zId, sessionId)) return { ok: false, message: INVALID };
   const session = await repo.sessions.get(sessionId);
   const denied = session ? await onClient(coach, session.clientId) : "Séance introuvable.";
   if (denied) return { ok: false, message: denied };
@@ -197,6 +216,7 @@ export async function scheduleBookingAction(clientId: string, _prev: FormState, 
 
 export async function cancelBookingAction(bookingId: string): Promise<FormState> {
   const coach = await requireCoach();
+  if (!isValid(zId, bookingId)) return { ok: false, message: INVALID };
   const booking = await repo.bookings.get(bookingId);
   const denied = booking ? await onClient(coach, booking.clientId) : "Séance introuvable.";
   if (denied) return { ok: false, message: denied };
@@ -243,6 +263,7 @@ export async function setClientPasswordAction(clientId: string, _prev: FormState
 
 export async function setPortalActiveAction(clientId: string, active: boolean): Promise<FormState> {
   const coach = await requireCoach();
+  if (typeof active !== "boolean") return { ok: false, message: INVALID };
   const denied = await onClient(coach, clientId);
   if (denied) return { ok: false, message: denied };
   try {
@@ -261,6 +282,7 @@ export async function setPortalActiveAction(clientId: string, active: boolean): 
 export async function saveConsultationAction(id: string | null, _prev: FormState, fd: FormData): Promise<FormState> {
   const coach = await requireCoach();
   if (!coach.isAdmin) return { message: "Action réservée aux administrateurs." };
+  if (id !== null && !isValid(zId, id)) return { message: INVALID };
   const clients = (await repo.clients.list()).map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}` }));
   const { data, errors } = parseConsultationForm(fd, await coachIds(coach), clients);
   if (!data) return { errors, message: "Vérifiez les champs signalés." };
@@ -308,7 +330,7 @@ export async function startConsultationAction(_prev: FormState, fd: FormData): P
 export async function setConsultationStatusAction(id: string, status: ConsultationStatus): Promise<FormState> {
   const coach = await requireCoach();
   if (!coach.isAdmin) return { message: "Action réservée aux administrateurs." };
-  if (!["scheduled", "completed", "cancelled"].includes(status)) return { message: "Statut invalide." };
+  if (!isValid(zId, id) || !["scheduled", "completed", "cancelled"].includes(status)) return { message: "Statut invalide." };
   try {
     await setConsultationStatus(coach, id, status);
   } catch (e) {
@@ -325,7 +347,8 @@ export async function setConsultationStatusAction(id: string, status: Consultati
 export async function reviewConsultationPaymentAction(id: string, decision: PaymentDecision, amountReceived?: number): Promise<FormState> {
   const coach = await requireCoach();
   if (!coach.isAdmin) return { message: "Action réservée aux administrateurs." };
-  if (!["paid", "rejected", "insufficient", "undo"].includes(decision)) return { message: "Action invalide." };
+  if (!isValid(zId, id) || !["paid", "rejected", "insufficient", "undo"].includes(decision)) return { message: "Action invalide." };
+  if (amountReceived !== undefined && !isValid(zAmount, amountReceived)) return { message: "Montant invalide." };
   try {
     await reviewConsultationPayment(coach, id, decision, amountReceived);
   } catch (e) {
@@ -344,6 +367,7 @@ const visibleNotificationIds = async (coach: Coach) => new Set((await listNotifi
 
 export async function markNotificationReadAction(id: string) {
   const coach = await requireCoach();
+  if (!isValid(zId, id)) return;
   if ((await visibleNotificationIds(coach)).has(id)) await markNotificationRead(id);
   invalidate();
 }
@@ -357,6 +381,7 @@ export async function markAllNotificationsReadAction() {
 /** Marks the notification as read, then opens the client's profile. */
 export async function openNotificationAction(id: string) {
   const coach = await requireCoach();
+  if (!isValid(zId, id)) redirect("/insights/notifications");
   const n = (await visibleNotificationIds(coach)).has(id) ? await markNotificationRead(id) : null;
   invalidate();
   redirect(n ? `/insights/clients/${n.clientId}` : "/insights/notifications");
@@ -368,6 +393,7 @@ export async function openNotificationAction(id: string) {
 
 export async function signRecapAsCoachAction(packId: string): Promise<FormState> {
   const coach = await requireCoach();
+  if (!isValid(zId, packId)) return { ok: false, message: INVALID };
   const pack = await repo.packs.get(packId);
   const denied = pack ? await onClient(coach, pack.clientId) : "Bilan introuvable.";
   if (denied) return { ok: false, message: denied };
@@ -403,6 +429,7 @@ export async function createCoachAction(_prev: FormState, fd: FormData): Promise
 
 export async function setCoachActiveAction(coachId: string, active: boolean): Promise<FormState> {
   const coach = await requireCoach();
+  if (!isValid(zId, coachId) || typeof active !== "boolean") return { ok: false, message: INVALID };
   try {
     await setCoachActive(coach, coachId, active);
   } catch (e) {
