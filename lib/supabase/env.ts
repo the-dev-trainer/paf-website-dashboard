@@ -12,3 +12,16 @@ export function supabaseEnv() {
     );
   return { url, publishableKey };
 }
+
+/**
+ * Auth cookies: the browser never needs to read them (there is no Supabase
+ * client in the browser; every call goes through the server), so they are
+ * httpOnly. Secure (HTTPS only) in production; SameSite=Lax blocks them on
+ * cross-site form posts.
+ */
+export const authCookieOptions = {
+  path: "/",
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+} as const;
