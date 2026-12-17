@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/insights/i18n";
 import { useActionState, useEffect, useRef } from "react";
 import { changePasswordAction, updateProfileAction, type FormState } from "@/app/(insights)/insights/actions";
 import { btn, Field, inputCls } from "../ui";
@@ -30,7 +31,7 @@ export function ProfileForm({ name, title }: { name: string; title: string }) {
       </Field>
       <div className="sm:col-span-2">
         <button type="submit" disabled={pending} className={btn("primary")}>
-          {pending ? "Enregistrement…" : "Enregistrer le profil"}
+          <T>{pending ? "Enregistrement…" : "Enregistrer le profil"}</T>
         </button>
       </div>
     </form>
@@ -54,7 +55,7 @@ export function PasswordForm() {
       </Field>
       <div className="sm:col-span-2">
         <button type="submit" disabled={pending} className={btn("secondary")}>
-          {pending ? "Enregistrement…" : "Changer le mot de passe"}
+          <T>{pending ? "Enregistrement…" : "Changer le mot de passe"}</T>
         </button>
       </div>
     </form>

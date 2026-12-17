@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/insights/i18n";
 import { useActionState, useState } from "react";
 import type { FormState } from "@/app/(insights)/insights/actions";
 import { MAX_PACK_SESSIONS, PACK_SIZES, packLabel } from "@/lib/insights/domain/packs";
@@ -33,7 +34,7 @@ export function RenewPack({
     <>
       <button type="button" onClick={() => setOpen(true)} className={btn(variant)}>
         <IconPlus className="h-4 w-4" />
-        Renouveler le pack
+        <T>Renouveler le pack</T>
       </button>
       <Dialog
         open={open}
@@ -46,7 +47,7 @@ export function RenewPack({
             <select id="renew-total" name="totalSessions" defaultValue={MAX_PACK_SESSIONS} className={inputCls}>
               {PACK_SIZES.map((n) => (
                 <option key={n} value={n}>
-                  {packLabel(n)}
+                  <T>{packLabel(n)}</T>
                 </option>
               ))}
             </select>
@@ -61,15 +62,15 @@ export function RenewPack({
           </div>
           {state.message && !state.ok && (
             <p role="alert" className="text-[0.8rem] text-in-urgent">
-              {state.message}
+              <T>{state.message}</T>
             </p>
           )}
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => setOpen(false)} disabled={pending} className={btn("secondary")}>
-              Annuler
+              <T>Annuler</T>
             </button>
             <button type="submit" disabled={pending} className={btn("primary")}>
-              {pending ? "Activation…" : "Activer le nouveau pack"}
+              <T>{pending ? "Activation…" : "Activer le nouveau pack"}</T>
             </button>
           </div>
         </form>

@@ -1,3 +1,4 @@
+import { Labelled, T } from "@/components/insights/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -22,7 +23,7 @@ export default function ClientsPage({ searchParams }: PageProps<"/insights/clien
           actions={
             <ButtonLink href="/insights/clients/nouveau">
               <IconPlus className="h-4 w-4" />
-              Nouveau client
+              <T>Nouveau client</T>
             </ButtonLink>
           }
         />
@@ -59,7 +60,7 @@ async function ClientsTable({ searchParams }: { searchParams: PageProps<"/insigh
   return (
     <>
     {coach.isAdmin && (
-      <nav aria-label="Clients affichés" className="mb-4 inline-flex rounded-lg border border-in-border bg-in-surface p-1">
+      <Labelled as="nav" label="Clients affichés" className="mb-4 inline-flex rounded-lg border border-in-border bg-in-surface p-1">
         {([
           ["mes", "Mes clients"],
           ["tous", "Tous les clients"],
@@ -75,11 +76,11 @@ async function ClientsTable({ searchParams }: { searchParams: PageProps<"/insigh
                 active ? "bg-in-accent-soft text-in-accent-text" : "text-in-muted hover:bg-in-subtle hover:text-in-fg"
               }`}
             >
-              {label}
+              <T>{label}</T>
             </Link>
           );
         })}
-      </nav>
+      </Labelled>
     )}
     <section className="overflow-hidden rounded-xl border border-in-border bg-in-surface">
       <ClientFilters counts={counts} />
@@ -97,7 +98,7 @@ async function ClientsTable({ searchParams }: { searchParams: PageProps<"/insigh
           text={q ? "Vérifiez l’orthographe ou changez de filtre." : undefined}
           action={
             !q && statut === "tous" ? (
-              <ButtonLink href="/insights/clients/nouveau">Ajouter un premier client</ButtonLink>
+              <ButtonLink href="/insights/clients/nouveau"><T>Ajouter un premier client</T></ButtonLink>
             ) : undefined
           }
         />
@@ -106,11 +107,11 @@ async function ClientsTable({ searchParams }: { searchParams: PageProps<"/insigh
           <table className="w-full min-w-[46rem] text-left text-sm">
             <thead>
               <tr className="border-b border-in-border text-xs text-in-muted">
-                <th scope="col" className="px-5 py-3 font-medium">Client</th>
-                <th scope="col" className="px-3 py-3 font-medium">Pack</th>
-                <th scope="col" className="w-[24%] px-3 py-3 font-medium">Séances</th>
-                <th scope="col" className="px-3 py-3 font-medium">Dernière séance</th>
-                <th scope="col" className="px-5 py-3 font-medium">Statut</th>
+                <th scope="col" className="px-5 py-3 font-medium"><T>Client</T></th>
+                <th scope="col" className="px-3 py-3 font-medium"><T>Pack</T></th>
+                <th scope="col" className="w-[24%] px-3 py-3 font-medium"><T>Séances</T></th>
+                <th scope="col" className="px-3 py-3 font-medium"><T>Dernière séance</T></th>
+                <th scope="col" className="px-5 py-3 font-medium"><T>Statut</T></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-in-border">
@@ -124,18 +125,18 @@ async function ClientsTable({ searchParams }: { searchParams: PageProps<"/insigh
                       <Avatar name={fullName(client)} size={34} presenceId={client.id} />
                       <span className="min-w-0">
                         <span className="block font-medium">{fullName(client)}</span>
-                        <span className="block text-xs text-in-muted">{coach?.name ?? "Sans coach"}</span>
+                        <span className="block text-xs text-in-muted"><T>{coach?.name ?? "Sans coach"}</T></span>
                       </span>
                     </Link>
                   </td>
-                  <td className="px-3 py-3 text-in-muted">{pack ? packLabel(pack.totalSessions) : "Aucun pack"}</td>
+                  <td className="px-3 py-3 text-in-muted"><T>{pack ? packLabel(pack.totalSessions) : "Aucun pack"}</T></td>
                   <td className="px-3 py-3">
                     {progress ? (
                       <span className="flex items-center gap-3">
                         <ProgressBar progress={progress} size="sm" />
                         <span className="w-20 shrink-0 text-xs text-in-muted tabular-nums">
                           <b className="font-semibold text-in-fg">{progress.completed}</b>/{progress.total}
-                          <span className="ml-1.5 text-in-faint">({progress.remaining} rest.)</span>
+                          <span className="ml-1.5 text-in-faint"><T>({progress.remaining} rest.)</T></span>
                         </span>
                       </span>
                     ) : (
@@ -143,17 +144,17 @@ async function ClientsTable({ searchParams }: { searchParams: PageProps<"/insigh
                     )}
                   </td>
                   <td className="px-3 py-3 text-in-muted tabular-nums">
-                    {lastSessionOn ? formatDate(lastSessionOn) : "Aucune"}
+                    <T>{lastSessionOn ? formatDate(lastSessionOn) : "Aucune"}</T>
                   </td>
                   <td className="px-5 py-3">
                     {client.status === "inactive" ? (
-                      <Pill tone="neutral">Inactif</Pill>
+                      <Pill tone="neutral"><T>Inactif</T></Pill>
                     ) : expired ? (
-                      <Pill tone="urgent">Pack expiré</Pill>
+                      <Pill tone="urgent"><T>Pack expiré</T></Pill>
                     ) : progress ? (
                       <PackPill level={progress.level} />
                     ) : (
-                      <Pill tone="neutral">Sans pack</Pill>
+                      <Pill tone="neutral"><T>Sans pack</T></Pill>
                     )}
                   </td>
                 </tr>

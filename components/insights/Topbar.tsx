@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
@@ -49,6 +50,7 @@ export function Topbar({
   unread: number;
   onMenu: () => void;
 }) {
+  const tr = useTr();
   const pathname = usePathname();
   const [open, setOpen] = useState<"bell" | "profile" | null>(null);
   const bellRef = useRef<HTMLDivElement>(null);
@@ -63,7 +65,7 @@ export function Topbar({
         <button
           type="button"
           onClick={onMenu}
-          aria-label="Ouvrir le menu"
+          aria-label={tr("Ouvrir le menu")}
           aria-controls="insights-sidebar"
           className="-ml-1 rounded-lg p-2 text-in-muted transition-colors hover:bg-in-subtle hover:text-in-fg lg:hidden"
         >
@@ -71,8 +73,8 @@ export function Topbar({
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[0.95rem] font-semibold">{pageTitle(pathname)}</p>
-          <p className="hidden truncate text-xs text-in-muted first-letter:uppercase sm:block">{dateLabel}</p>
+          <p className="truncate text-[0.95rem] font-semibold"><T>{pageTitle(pathname)}</T></p>
+          <p className="hidden truncate text-xs text-in-muted first-letter:uppercase sm:block"><T>{dateLabel}</T></p>
         </div>
 
         {/* Notifications */}
@@ -82,7 +84,7 @@ export function Topbar({
             onClick={() => setOpen(open === "bell" ? null : "bell")}
             aria-expanded={open === "bell"}
             aria-haspopup="true"
-            aria-label={unread ? `Notifications, ${unread} non lues` : "Notifications"}
+            aria-label={tr(unread ? `Notifications, ${unread} non lues` : "Notifications")}
             className="relative flex h-10 w-10 items-center justify-center rounded-lg text-in-muted transition-colors hover:bg-in-subtle hover:text-in-fg"
           >
             <IconBell className="h-5 w-5" />
@@ -96,17 +98,17 @@ export function Topbar({
           {open === "bell" && (
             <div className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-in-border bg-in-surface shadow-[0_24px_60px_-24px_rgb(10_10_20/0.45)]">
               <div className="flex items-center justify-between border-b border-in-border px-4 py-3">
-                <p className="text-sm font-semibold">Notifications</p>
+                <p className="text-sm font-semibold"><T>Notifications</T></p>
                 {unread > 0 && (
                   <form action={markAllNotificationsReadAction}>
                     <button type="submit" className="text-xs font-medium text-in-accent-text hover:underline">
-                      Tout marquer comme lu
+                      <T>Tout marquer comme lu</T>
                     </button>
                   </form>
                 )}
               </div>
               {notifications.length === 0 ? (
-                <p className="px-4 py-8 text-center text-sm text-in-muted">Aucune notification pour le moment.</p>
+                <p className="px-4 py-8 text-center text-sm text-in-muted"><T>Aucune notification pour le moment.</T></p>
               ) : (
                 <ul className="max-h-[22rem] divide-y divide-in-border overflow-y-auto">
                   {notifications.map((n) => (
@@ -119,9 +121,9 @@ export function Topbar({
                         >
                           <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.unread ? TONE_DOT[n.tone] : "bg-in-border"}`} />
                           <span className="min-w-0">
-                            <span className="block text-[0.8rem] font-semibold">{n.title}</span>
-                            <span className="mt-0.5 block text-[0.8rem] leading-snug text-in-muted">{n.body}</span>
-                            <span className="mt-1 block text-[0.7rem] text-in-faint">{n.when}</span>
+                            <span className="block text-[0.8rem] font-semibold"><T>{n.title}</T></span>
+                            <span className="mt-0.5 block text-[0.8rem] leading-snug text-in-muted"><T>{n.body}</T></span>
+                            <span className="mt-1 block text-[0.7rem] text-in-faint"><T>{n.when}</T></span>
                           </span>
                         </button>
                       </form>
@@ -134,7 +136,7 @@ export function Topbar({
                 onClick={close}
                 className="block border-t border-in-border px-4 py-3 text-center text-[0.8rem] font-medium text-in-accent-text hover:bg-in-subtle"
               >
-                Voir toutes les notifications
+                <T>Voir toutes les notifications</T>
               </Link>
             </div>
           )}
@@ -152,7 +154,7 @@ export function Topbar({
             <Avatar name={coach.name} src={coach.avatar} size={34} presenceId={coach.id} />
             <span className="hidden text-left leading-tight sm:block">
               <span className="block text-[0.8rem] font-semibold">{coach.name}</span>
-              <span className="block text-[0.7rem] text-in-muted">Connecté</span>
+              <span className="block text-[0.7rem] text-in-muted"><T>Connecté</T></span>
             </span>
             <IconChevronDown className="hidden h-4 w-4 text-in-faint sm:block" />
           </button>
@@ -173,7 +175,7 @@ export function Topbar({
                   className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-in-fg transition-colors hover:bg-in-subtle"
                 >
                   <IconSettings className="h-4 w-4 text-in-muted" />
-                  Profil et paramètres
+                  <T>Profil et paramètres</T>
                 </Link>
                 <form action={signOut}>
                   <button
@@ -181,7 +183,7 @@ export function Topbar({
                     className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-in-urgent transition-colors hover:bg-in-urgent-soft"
                   >
                     <IconLogout className="h-4 w-4" />
-                    Se déconnecter
+                    <T>Se déconnecter</T>
                   </button>
                 </form>
               </div>

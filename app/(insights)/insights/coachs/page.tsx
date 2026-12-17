@@ -1,3 +1,4 @@
+import { T } from "@/components/insights/i18n";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CoachAccessToggle, NewCoachForm } from "@/components/insights/coaches/CoachForms";
@@ -44,15 +45,15 @@ async function Coaches() {
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate text-sm font-medium ${c.active ? "" : "text-in-faint"}`}>{c.name}</span>
                     <span className="block truncate text-xs text-in-muted">
-                      {c.email ?? "Sans e-mail"} · {n} client{n > 1 ? "s" : ""} actif{n > 1 ? "s" : ""}
+                      <T>{c.email ?? "Sans e-mail"} · {n} client{n > 1 ? "s" : ""} actif{n > 1 ? "s" : ""}</T>
                     </span>
                   </span>
                   {c.isAdmin ? (
-                    <Pill tone="done">Admin</Pill>
+                    <Pill tone="done"><T>Admin</T></Pill>
                   ) : c.active ? (
-                    <Pill tone="ok">Actif</Pill>
+                    <Pill tone="ok"><T>Actif</T></Pill>
                   ) : (
-                    <Pill tone="neutral">Désactivé</Pill>
+                    <Pill tone="neutral"><T>Désactivé</T></Pill>
                   )}
                   {!c.isAdmin && <CoachAccessToggle coachId={c.id} active={c.active} name={c.name} />}
                 </li>
@@ -60,7 +61,7 @@ async function Coaches() {
             })}
           </ul>
           <p className="border-t border-in-border px-5 py-2.5 text-[0.7rem] text-in-faint">
-            Un coach désactivé ne peut plus se connecter. Pensez à réattribuer ses clients depuis leur fiche.
+            <T>Un coach désactivé ne peut plus se connecter. Pensez à réattribuer ses clients depuis leur fiche.</T>
           </p>
         </Panel>
 
@@ -74,7 +75,7 @@ async function Coaches() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{c.name}</p>
                       <p className="text-xs text-in-muted">
-                        {all.length ? "Prochain score" : "Premier score"} : {towardsNext}/{SCORE_EVERY} avis signés
+                        <T>{all.length ? "Prochain score" : "Premier score"} : {towardsNext}/{SCORE_EVERY} avis signés</T>
                       </p>
                     </div>
                     {all[0] && <RatingBadge rating={all[0].average} />}
@@ -87,7 +88,7 @@ async function Coaches() {
                       {all.map((s) => (
                         <li key={s.number} className="flex items-center justify-between gap-3 text-xs text-in-muted">
                           <span>
-                            Score n° {s.number} · avis {(s.number - 1) * SCORE_EVERY + 1} à {s.number * SCORE_EVERY}, le {formatDate(s.reachedAt)}
+                            <T>Score n° {s.number} · avis {(s.number - 1) * SCORE_EVERY + 1} à {s.number * SCORE_EVERY}, le {formatDate(s.reachedAt)}</T>
                           </span>
                           <RatingBadge rating={s.average} withLabel={false} />
                         </li>
@@ -98,7 +99,7 @@ async function Coaches() {
               ))}
             </ul>
             <p className="border-t border-in-border px-5 py-2.5 text-[0.7rem] text-in-faint">
-              Un nouveau score sort tous les {SCORE_EVERY} avis signés par les clients : c’est la moyenne de ces {SCORE_EVERY} notes.
+              <T>Un nouveau score sort tous les {SCORE_EVERY} avis signés par les clients : c’est la moyenne de ces {SCORE_EVERY} notes.</T>
             </p>
           </Panel>
         </section>

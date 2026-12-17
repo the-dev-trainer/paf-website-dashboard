@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -13,6 +14,7 @@ export const STATUS_TABS = [
 ] as const;
 
 export function ClientFilters({ counts }: { counts: Record<string, number> }) {
+  const tr = useTr();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -47,7 +49,7 @@ export function ClientFilters({ counts }: { counts: Record<string, number> }) {
 
   return (
     <div className="flex flex-col gap-3 border-b border-in-border p-3 sm:flex-row sm:items-center sm:justify-between">
-      <nav aria-label="Filtrer par statut" className="-mx-1 flex gap-1 overflow-x-auto px-1">
+      <nav aria-label={tr("Filtrer par statut")} className="-mx-1 flex gap-1 overflow-x-auto px-1">
         {STATUS_TABS.map((t) => {
           const active = current === t.value;
           return (
@@ -60,20 +62,20 @@ export function ClientFilters({ counts }: { counts: Record<string, number> }) {
                 active ? "bg-in-accent-soft text-in-accent-text" : "text-in-muted hover:bg-in-subtle hover:text-in-fg"
               }`}
             >
-              {t.label}
+              <T>{t.label}</T>
               <span className={`text-xs tabular-nums ${active ? "" : "text-in-faint"}`}>{counts[t.value] ?? 0}</span>
             </Link>
           );
         })}
       </nav>
       <label className="relative block sm:w-72">
-        <span className="sr-only">Rechercher un client</span>
+        <span className="sr-only"><T>Rechercher un client</T></span>
         <IconSearch className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-in-faint" />
         <input
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Rechercher par nom"
+          placeholder={tr("Rechercher par nom")}
           className="h-9 w-full rounded-lg border border-in-border bg-in-surface pr-8 pl-9 text-sm placeholder:text-in-faint focus:border-in-accent focus:outline-none"
         />
         {pending && (

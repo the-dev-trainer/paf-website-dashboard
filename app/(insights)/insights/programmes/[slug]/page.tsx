@@ -1,3 +1,4 @@
+import { T } from "@/components/insights/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -30,7 +31,7 @@ async function Videos({ params }: Pick<PageProps<"/insights/programmes/[slug]">,
   return (
     <>
       <Link href="/insights/programmes" className="mb-4 inline-flex items-center gap-1.5 text-sm text-in-muted hover:text-in-fg">
-        <IconArrowLeft className="h-4 w-4" /> Programmes en ligne
+        <IconArrowLeft className="h-4 w-4" /> <T>Programmes en ligne</T>
       </Link>
       <PageHeader
         title={programme.title}
@@ -45,7 +46,7 @@ async function Videos({ params }: Pick<PageProps<"/insights/programmes/[slug]">,
               title={`Mois ${month} · ${list.length} vidéo${list.length > 1 ? "s" : ""}`}
             >
               {list.length === 0 ? (
-                <p className="px-5 py-6 text-sm text-in-muted">Aucune vidéo pour ce mois.</p>
+                <p className="px-5 py-6 text-sm text-in-muted"><T>Aucune vidéo pour ce mois.</T></p>
               ) : (
                 <ol className="divide-y divide-in-border">
                   {list.map((v, i) => (

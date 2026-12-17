@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import { useEffect, useState } from "react";
 import { IconCheck } from "../icons";
 import { useToast } from "../Toaster";
@@ -14,6 +15,7 @@ const THEMES = [
 
 
 export function ThemePicker() {
+  const tr = useTr();
   const toast = useToast();
   const [current, setCurrent] = useState<string>("purple");
 
@@ -37,7 +39,7 @@ export function ThemePicker() {
   };
 
   return (
-    <div role="radiogroup" aria-label="Thème du tableau de bord" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div role="radiogroup" aria-label={tr("Thème du tableau de bord")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {THEMES.map((t) => {
         const active = current === t.id;
         return (
@@ -72,7 +74,7 @@ export function ThemePicker() {
             <span className="mt-2.5 flex items-center justify-between px-1 pb-0.5">
               <span>
                 <span className="block text-sm font-medium">{t.name}</span>
-                <span className="block text-xs text-in-muted">{t.hint}</span>
+                <span className="block text-xs text-in-muted"><T>{t.hint}</T></span>
               </span>
               {active && (
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-in-accent text-in-accent-fg">

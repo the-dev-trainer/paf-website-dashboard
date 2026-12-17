@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import { useRef, useState, useTransition } from "react";
 import { recordSessionAction } from "@/app/(insights)/insights/actions";
 import { formatDate } from "@/lib/insights/domain/dates";
@@ -38,6 +39,7 @@ export function SessionRecorder({
   startDate: string;
   recordedToday: boolean;
 }) {
+  const tr = useTr();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [requestId, setRequestId] = useState("");
@@ -97,7 +99,7 @@ export function SessionRecorder({
     return (
       <button type="button" disabled className={`${btn("primary")} w-full sm:w-auto`}>
         <IconCheck className="h-4 w-4" />
-        Toutes les séances sont effectuées
+        <T>Toutes les séances sont effectuées</T>
       </button>
     );
   }
@@ -106,7 +108,7 @@ export function SessionRecorder({
     <>
       <button type="button" onClick={openDialog} className={`${btn("primary")} h-11 w-full px-5 sm:w-auto`}>
         <IconPlus className="h-4 w-4" />
-        Ajouter une séance effectuée
+        <T>Ajouter une séance effectuée</T>
       </button>
 
       <Dialog
@@ -118,24 +120,24 @@ export function SessionRecorder({
       >
         <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-in-border text-center">
           <div className="p-3">
-            <p className="text-xs text-in-muted">Séance</p>
+            <p className="text-xs text-in-muted"><T>Séance</T></p>
             <p className="mt-1 text-lg font-semibold tabular-nums">
               {completed + 1}
               <span className="text-sm font-normal text-in-muted">/{total}</span>
             </p>
           </div>
           <div className="border-x border-in-border p-3">
-            <p className="text-xs text-in-muted">Restantes ensuite</p>
+            <p className="text-xs text-in-muted"><T>Restantes ensuite</T></p>
             <p className={`mt-1 text-lg font-semibold tabular-nums ${remaining - 1 <= 2 ? "text-in-warn" : ""}`}>{remaining - 1}</p>
           </div>
           <div className="p-3">
-            <p className="text-xs text-in-muted">Effectuées</p>
+            <p className="text-xs text-in-muted"><T>Effectuées</T></p>
             <p className="mt-1 text-lg font-semibold tabular-nums">{completed + 1}</p>
           </div>
         </div>
 
         <label htmlFor="performedOn" className="mt-5 mb-1.5 block text-[0.8rem] font-medium">
-          Date de la séance
+          <T>Date de la séance</T>
         </label>
         <input
           id="performedOn"
@@ -148,15 +150,15 @@ export function SessionRecorder({
         />
 
         <fieldset className="mt-6 border-t border-in-border pt-5">
-          <legend className="sr-only">Retour du client</legend>
-          <p className="text-sm font-semibold">Retour du client</p>
+          <legend className="sr-only"><T>Retour du client</T></legend>
+          <p className="text-sm font-semibold"><T>Retour du client</T></p>
           <p className="mt-0.5 text-xs text-in-muted">
-            Posez ces questions au client et notez ses réponses. Il les vérifiera et les signera ensuite depuis son espace
-            client : seules les notes signées comptent dans la moyenne du coach.
+            <T>Posez ces questions au client et notez ses réponses. Il les vérifiera et les signera ensuite depuis son espace
+            client : seules les notes signées comptent dans la moyenne du coach.</T>
           </p>
 
           <label htmlFor="feedbackExperience" className="mt-4 mb-1.5 block text-[0.8rem] font-medium">
-            Comment s’est passée la séance ?
+            <T>Comment s’est passée la séance ?</T>
           </label>
           <textarea
             id="feedbackExperience"
@@ -166,12 +168,12 @@ export function SessionRecorder({
             value={experience}
             onChange={(e) => setExperience(e.target.value)}
             disabled={pending}
-            placeholder="Ex. : bonne énergie, exercices bien compris…"
+            placeholder={tr("Ex. : bonne énergie, exercices bien compris…")}
             className={`${inputCls} h-auto py-2.5`}
           />
 
           <label htmlFor="feedbackDiscomfort" className="mt-4 mb-1.5 block text-[0.8rem] font-medium">
-            Avec quoi le client n’a-t-il pas été à l’aise ?
+            <T>Avec quoi le client n’a-t-il pas été à l’aise ?</T>
           </label>
           <textarea
             id="feedbackDiscomfort"
@@ -181,41 +183,41 @@ export function SessionRecorder({
             value={discomfort}
             onChange={(e) => setDiscomfort(e.target.value)}
             disabled={pending}
-            placeholder="Ex. : les fentes, le rythme… ou « Rien »"
+            placeholder={tr("Ex. : les fentes, le rythme… ou « Rien »")}
             className={`${inputCls} h-auto py-2.5`}
           />
 
-          <p className="mt-4 mb-1.5 text-[0.8rem] font-medium">Quelle note le client donne-t-il au coach ?</p>
+          <p className="mt-4 mb-1.5 text-[0.8rem] font-medium"><T>Quelle note le client donne-t-il au coach ?</T></p>
           <RatingPicker value={rating} onChange={setRating} disabled={pending} />
         </fieldset>
 
         {recordedToday && date === today && (
           <p className="mt-4 flex gap-2.5 rounded-lg bg-in-warn-soft px-3 py-2.5 text-[0.8rem] leading-snug text-in-warn">
             <IconAlert className="mt-px h-4 w-4" />
-            Une séance a déjà été enregistrée aujourd’hui pour ce client. Confirmez uniquement s’il s’agit d’une deuxième séance.
+            <T>Une séance a déjà été enregistrée aujourd’hui pour ce client. Confirmez uniquement s’il s’agit d’une deuxième séance.</T>
           </p>
         )}
         {remaining - 1 === 0 && (
           <p className="mt-4 rounded-lg bg-in-accent-soft px-3 py-2.5 text-[0.8rem] leading-snug text-in-accent-text">
-            C’est la dernière séance du pack. Il sera marqué comme terminé.
+            <T>C’est la dernière séance du pack. Il sera marqué comme terminé.</T>
           </p>
         )}
         {error && (
           <p role="alert" className="mt-4 rounded-lg bg-in-urgent-soft px-3 py-2.5 text-[0.8rem] text-in-urgent">
-            {error}
+            <T>{error}</T>
           </p>
         )}
 
         <p className="mt-5 text-xs text-in-faint">
-          La séance du {date ? formatDate(date) : "jour"} sera ajoutée à l’historique. Une erreur pourra être corrigée depuis l’historique.
+          <T>La séance du {date ? formatDate(date) : "jour"} sera ajoutée à l’historique. Une erreur pourra être corrigée depuis l’historique.</T>
         </p>
 
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={() => setOpen(false)} disabled={pending} className={btn("secondary")}>
-            Annuler
+            <T>Annuler</T>
           </button>
           <button type="button" onClick={confirm} disabled={pending || !date || !feedbackComplete} className={btn("primary")}>
-            {pending ? "Enregistrement…" : "Confirmer la séance"}
+            <T>{pending ? "Enregistrement…" : "Confirmer la séance"}</T>
           </button>
         </div>
       </Dialog>

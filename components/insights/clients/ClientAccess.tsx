@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/insights/i18n";
 import { useActionState, useState, useTransition } from "react";
 import {
   createClientAccountAction,
@@ -39,33 +40,33 @@ export function ClientAccess({
     });
 
   const status = !hasAccount ? (
-    <Pill tone="neutral">Pas de compte</Pill>
+    <Pill tone="neutral"><T>Pas de compte</T></Pill>
   ) : portalActive ? (
-    <Pill tone="ok">Accès actif</Pill>
+    <Pill tone="ok"><T>Accès actif</T></Pill>
   ) : (
-    <Pill tone="warn">Non activé</Pill>
+    <Pill tone="warn"><T>Non activé</T></Pill>
   );
 
   return (
     <Panel title="Espace client" action={status}>
       <div className="space-y-4 px-5 py-4">
         <p className="text-[0.8rem] leading-relaxed text-in-muted">
-          {!hasAccount
+          <T>{!hasAccount
             ? "Enregistrez un mot de passe pour ce client. Il se connectera avec son e-mail pour suivre sa progression et ses séances."
             : portalActive
               ? "Le client peut se connecter avec son e-mail et son mot de passe."
-              : "Le compte existe mais le client ne peut pas encore se connecter. Activez le quand vous êtes prêt."}
+              : "Le compte existe mais le client ne peut pas encore se connecter. Activez le quand vous êtes prêt."}</T>
         </p>
         {hasAccount && (
           <p className="truncate text-[0.8rem]">
-            <span className="text-in-muted">Identifiant : </span>
+            <span className="text-in-muted"><T>Identifiant :</T> </span>
             <span className="font-medium">{email}</span>
           </p>
         )}
         <div className="flex flex-wrap gap-2">
           {!hasAccount ? (
             <button type="button" onClick={() => setDialog("create")} className={btn("primary", "sm")}>
-              Créer le compte
+              <T>Créer le compte</T>
             </button>
           ) : (
             <>
@@ -75,15 +76,15 @@ export function ClientAccess({
                 disabled={toggling || (!portalActive && !clientActive)}
                 className={btn(portalActive ? "secondary" : "primary", "sm")}
               >
-                {toggling ? "Un instant…" : portalActive ? "Désactiver l’accès" : "Activer l’accès"}
+                <T>{toggling ? "Un instant…" : portalActive ? "Désactiver l’accès" : "Activer l’accès"}</T>
               </button>
               <button type="button" onClick={() => setDialog("password")} className={btn("ghost", "sm")}>
-                Changer le mot de passe
+                <T>Changer le mot de passe</T>
               </button>
             </>
           )}
         </div>
-        {!clientActive && <p className="text-[0.75rem] text-in-faint">La fiche client est inactive : l’accès ne peut pas être activé.</p>}
+        {!clientActive && <p className="text-[0.75rem] text-in-faint"><T>La fiche client est inactive : l’accès ne peut pas être activé.</T></p>}
       </div>
 
       <AccountDialog
@@ -155,7 +156,7 @@ function AccountDialog({
               aria-pressed={show}
               className="absolute inset-y-0 right-1.5 my-auto h-7 rounded-md px-2.5 text-xs font-medium text-in-muted transition-colors hover:bg-in-subtle hover:text-in-fg"
             >
-              {show ? "Masquer" : "Afficher"}
+              <T>{show ? "Masquer" : "Afficher"}</T>
             </button>
           </div>
         </Field>
@@ -169,22 +170,22 @@ function AccountDialog({
               className="mt-0.5 h-4 w-4 accent-in-accent"
             />
             <span>
-              Activer l’accès maintenant
-              <span className="block text-xs text-in-muted">Sinon, le compte est créé et vous l’activez plus tard.</span>
+              <T>Activer l’accès maintenant</T>
+              <span className="block text-xs text-in-muted"><T>Sinon, le compte est créé et vous l’activez plus tard.</T></span>
             </span>
           </label>
         )}
         {state.message && !state.ok && (
           <p role="alert" className="text-[0.8rem] text-in-urgent">
-            {state.message}
+            <T>{state.message}</T>
           </p>
         )}
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
           <button type="button" onClick={onClose} disabled={pending} className={btn("secondary")}>
-            Annuler
+            <T>Annuler</T>
           </button>
           <button type="submit" disabled={pending} className={btn("primary")}>
-            {pending ? "Enregistrement…" : mode === "password" ? "Enregistrer" : "Créer le compte"}
+            <T>{pending ? "Enregistrement…" : mode === "password" ? "Enregistrer" : "Créer le compte"}</T>
           </button>
         </div>
       </form>

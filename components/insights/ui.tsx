@@ -1,7 +1,8 @@
+import { T } from "@/components/insights/i18n";
 import Image from "next/image";
 import Link from "next/link";
 import { PresenceDot } from "./Presence";
-import type { PackLevel, PackProgress } from "@/lib/insights/domain/packs";
+import type { PackLevel } from "@/lib/insights/domain/packs";
 
 /* ------------------------------------------------------------------ */
 /* Buttons                                                             */
@@ -43,11 +44,11 @@ export function ButtonLink({
 /* Status                                                              */
 /* ------------------------------------------------------------------ */
 
-const LEVEL: Record<PackLevel, { label: string; cls: string; bar: string }> = {
-  normal: { label: "En cours", cls: "bg-in-ok-soft text-in-ok", bar: "bg-in-accent" },
-  warning: { label: "2 séances restantes", cls: "bg-in-warn-soft text-in-warn", bar: "bg-in-warn" },
-  urgent: { label: "Dernière séance", cls: "bg-in-urgent-soft text-in-urgent", bar: "bg-in-urgent" },
-  completed: { label: "Pack terminé", cls: "bg-in-done-soft text-in-done", bar: "bg-in-done" },
+const LEVEL: Record<PackLevel, { label: string; cls: string }> = {
+  normal: { label: "En cours", cls: "bg-in-ok-soft text-in-ok" },
+  warning: { label: "2 séances restantes", cls: "bg-in-warn-soft text-in-warn" },
+  urgent: { label: "Dernière séance", cls: "bg-in-urgent-soft text-in-urgent" },
+  completed: { label: "Pack terminé", cls: "bg-in-done-soft text-in-done" },
 };
 
 export function Pill({ tone, children }: { tone: "ok" | "warn" | "urgent" | "done" | "neutral"; children: React.ReactNode }) {
@@ -71,38 +72,12 @@ export function PackPill({ level }: { level: PackLevel }) {
   return (
     <span className={`inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap ${l.cls}`}>
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
-      {l.label}
+      <T>{l.label}</T>
     </span>
   );
 }
 
-export function ProgressBar({
-  progress,
-  size = "md",
-  label,
-}: {
-  progress: Pick<PackProgress, "completed" | "total" | "ratio" | "level">;
-  size?: "sm" | "md" | "lg";
-  label?: string;
-}) {
-  const h = { sm: "h-1.5", md: "h-2", lg: "h-3" }[size];
-  return (
-    <div
-      role="progressbar"
-      aria-label={label ?? "Progression du pack"}
-      aria-valuemin={0}
-      aria-valuemax={progress.total}
-      aria-valuenow={progress.completed}
-      aria-valuetext={`${progress.completed} séances effectuées sur ${progress.total}`}
-      className={`w-full overflow-hidden rounded-full bg-in-subtle ring-1 ring-in-border ring-inset ${h}`}
-    >
-      <div
-        className={`in-progress-fill h-full rounded-full ${LEVEL[progress.level].bar}`}
-        style={{ width: `${Math.round(progress.ratio * 100)}%` }}
-      />
-    </div>
-  );
-}
+export { ProgressBar } from "./ProgressBar";
 
 /* ------------------------------------------------------------------ */
 /* Identity                                                            */
@@ -170,7 +145,7 @@ export function Panel({
     <section className={`rounded-xl border border-in-border bg-in-surface ${className}`}>
       {(title || action) && (
         <header className="flex min-h-13 items-center justify-between gap-4 border-b border-in-border px-5">
-          {title && <h2 className="text-sm font-semibold">{title}</h2>}
+          {title && <h2 className="text-sm font-semibold"><T>{title}</T></h2>}
           {action}
         </header>
       )}
@@ -201,11 +176,11 @@ export function PageHeader({
             <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
               <path d="M16 10H4M9 5l-5 5 5 5" />
             </svg>
-            {back.label}
+            <T>{back.label}</T>
           </Link>
         )}
-        <h1 className="truncate text-[1.45rem] leading-tight font-semibold tracking-[-0.015em]">{title}</h1>
-        {description && <p className="mt-1 text-sm text-in-muted">{description}</p>}
+        <h1 className="truncate text-[1.45rem] leading-tight font-semibold tracking-[-0.015em]"><T>{title}</T></h1>
+        {description && <p className="mt-1 text-sm text-in-muted"><T>{description}</T></p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -228,8 +203,8 @@ export function EmptyState({
       {icon && (
         <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-in-subtle text-in-muted">{icon}</span>
       )}
-      <p className="text-sm font-semibold">{title}</p>
-      {text && <p className="mt-1 max-w-sm text-sm text-in-muted">{text}</p>}
+      <p className="text-sm font-semibold"><T>{title}</T></p>
+      {text && <p className="mt-1 max-w-sm text-sm text-in-muted"><T>{text}</T></p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -241,7 +216,8 @@ export function Skeleton({ className = "" }: { className?: string }) {
 
 export function PageSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div role="status" aria-label="Chargement">
+    <div role="status">
+      <span className="sr-only"><T>Chargement</T></span>
       <Skeleton className="mb-2 h-7 w-56" />
       <Skeleton className="mb-7 h-4 w-80" />
       <div className="rounded-xl border border-in-border bg-in-surface p-5">
@@ -278,15 +254,15 @@ export function Field({
   return (
     <div className={className}>
       <label htmlFor={htmlFor} className="mb-1.5 block text-[0.8rem] font-medium text-in-fg">
-        {label}
+        <T>{label}</T>
       </label>
       {children}
       {error ? (
         <p id={`${htmlFor}-error`} className="mt-1.5 text-xs text-in-urgent">
-          {error}
+          <T>{error}</T>
         </p>
       ) : hint ? (
-        <p className="mt-1.5 text-xs text-in-faint">{hint}</p>
+        <p className="mt-1.5 text-xs text-in-faint"><T>{hint}</T></p>
       ) : null}
     </div>
   );

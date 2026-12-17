@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import { createContext, useCallback, useContext, useState } from "react";
 import { IconAlert, IconCheck, IconClose } from "./icons";
 
@@ -13,6 +14,7 @@ export const useToast = () => useContext(ToastContext);
 let seq = 0;
 
 export function Toaster({ children }: { children: React.ReactNode }) {
+  const tr = useTr();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const dismiss = useCallback((id: number) => setToasts((all) => all.filter((t) => t.id !== id)), []);
   const push = useCallback(
@@ -49,13 +51,13 @@ export function Toaster({ children }: { children: React.ReactNode }) {
               {t.tone === "success" ? <IconCheck className="h-3.5 w-3.5" /> : <IconAlert className="h-3.5 w-3.5" />}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">{t.title}</p>
-              {t.body && <p className="mt-0.5 text-[0.8rem] leading-snug text-in-muted">{t.body}</p>}
+              <p className="text-sm font-semibold"><T>{t.title}</T></p>
+              {t.body && <p className="mt-0.5 text-[0.8rem] leading-snug text-in-muted"><T>{t.body}</T></p>}
             </div>
             <button
               type="button"
               onClick={() => dismiss(t.id)}
-              aria-label="Fermer"
+              aria-label={tr("Fermer")}
               className="-m-1 rounded-md p-1 text-in-faint transition-colors hover:text-in-fg"
             >
               <IconClose className="h-4 w-4" />

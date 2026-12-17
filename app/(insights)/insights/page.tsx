@@ -1,3 +1,4 @@
+import { Labelled, T } from "@/components/insights/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -72,31 +73,31 @@ async function Overview() {
             {admin && (
               <ButtonLink href="/insights/consultations?nouvelle=1" variant="secondary">
                 <IconCalendar className="h-4 w-4" />
-                Planifier une consultation
+                <T>Planifier une consultation</T>
               </ButtonLink>
             )}
             {admin && (
               <ButtonLink href="/insights/consultations?commencer=1" variant="secondary">
                 <IconPlus className="h-4 w-4" />
-                Commencer une consultation
+                <T>Commencer une consultation</T>
               </ButtonLink>
             )}
             <ButtonLink href="/insights/clients/nouveau">
               <IconPlus className="h-4 w-4" />
-              Nouveau client
+              <T>Nouveau client</T>
             </ButtonLink>
           </>
         }
       />
 
       {/* Key figures */}
-      <section aria-label="Indicateurs clés" className={`grid grid-cols-2 overflow-hidden rounded-xl border border-in-border bg-in-border gap-px md:grid-cols-3 ${admin ? "xl:grid-cols-6" : "xl:grid-cols-5"}`}>
+      <Labelled as="section" label="Indicateurs clés" className={`grid grid-cols-2 overflow-hidden rounded-xl border border-in-border bg-in-border gap-px md:grid-cols-3 ${admin ? "xl:grid-cols-6" : "xl:grid-cols-5"}`}>
         {cells.map((c) => {
           const body = (
             <>
-              <p className="text-[0.78rem] font-medium text-in-muted">{c.label}</p>
+              <p className="text-[0.78rem] font-medium text-in-muted"><T>{c.label}</T></p>
               <p className={`mt-2 text-[1.9rem] leading-none font-semibold tracking-tight tabular-nums ${c.tone ?? ""}`}>{c.value}</p>
-              <p className="mt-2 text-xs text-in-faint">{c.hint}</p>
+              <p className="mt-2 text-xs text-in-faint"><T>{c.hint}</T></p>
             </>
           );
           return c.href ? (
@@ -109,7 +110,7 @@ async function Overview() {
             </div>
           );
         })}
-      </section>
+      </Labelled>
 
       {/* End-of-pack recaps the client signed, waiting for this coach */}
       {recapsToSign.length > 0 && (
@@ -125,10 +126,10 @@ async function Overview() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{fullName(client)}</span>
                     <span className="block truncate text-xs text-in-muted">
-                      {packLabel(pack.totalSessions)} · signé par le client {pack.recapClientSignedAt ? formatRelative(pack.recapClientSignedAt) : ""}
+                      <T>{packLabel(pack.totalSessions)} · signé par le client {pack.recapClientSignedAt ? formatRelative(pack.recapClientSignedAt) : ""}</T>
                     </span>
                   </span>
-                  <span className="text-[0.8rem] font-medium text-in-accent-text">Signer</span>
+                  <span className="text-[0.8rem] font-medium text-in-accent-text"><T>Signer</T></span>
                   <IconChevronRight className="h-4 w-4 text-in-faint" />
                 </Link>
               </li>
@@ -144,7 +145,7 @@ async function Overview() {
           title="Packs à surveiller"
           action={
             <Link href="/insights/clients?statut=alertes" className="text-[0.8rem] font-medium text-in-accent-text hover:underline">
-              Voir tous
+              <T>Voir tous</T>
             </Link>
           }
         >
@@ -163,7 +164,7 @@ async function Overview() {
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{fullName(client)}</span>
                         <span className="block truncate text-xs text-in-muted">
-                          {packLabel(pack!.totalSessions)} · {c?.name}
+                          <T>{packLabel(pack!.totalSessions)} · {c?.name}</T>
                         </span>
                       </span>
                     </span>
@@ -190,7 +191,7 @@ async function Overview() {
             title="Prochaines consultations"
             action={
               <Link href="/insights/consultations" className="text-[0.8rem] font-medium text-in-accent-text hover:underline">
-                Agenda
+                <T>Agenda</T>
               </Link>
             }
           >
@@ -201,18 +202,18 @@ async function Overview() {
                 {upcoming.map((c) => (
                   <li key={c.id} className="flex items-center gap-4 px-5 py-3.5">
                     <span className="flex w-11 shrink-0 flex-col items-center rounded-lg border border-in-border py-1.5 leading-none">
-                      <span className="text-[0.62rem] font-medium text-in-muted uppercase">{formatWeekday(c.date)}</span>
+                      <span className="text-[0.62rem] font-medium text-in-muted uppercase"><T>{formatWeekday(c.date)}</T></span>
                       <span className="mt-1 text-base font-semibold tabular-nums">{c.date.slice(8, 10)}</span>
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{c.clientName}</span>
                       <span className="block truncate text-xs text-in-muted">
-                        {c.type} · {c.time.replace(":", "h")}
+                        <T>{c.type} · {c.time.replace(":", "h")}</T>
                       </span>
                     </span>
                     {c.date === today && (
                       <span className="rounded-full bg-in-accent-soft px-2 py-0.5 text-[0.68rem] font-medium text-in-accent-text">
-                        Aujourd’hui
+                        <T>Aujourd’hui</T>
                       </span>
                     )}
                   </li>
@@ -241,13 +242,13 @@ async function Overview() {
                   </span>
                   {a.clientId ? (
                     <Link href={`/insights/clients/${a.clientId}`} className="min-w-0 flex-1 truncate text-sm hover:underline">
-                      {a.message}
+                      <T>{a.message}</T>
                     </Link>
                   ) : (
-                    <span className="min-w-0 flex-1 truncate text-sm">{a.message}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm"><T>{a.message}</T></span>
                   )}
-                  <time dateTime={a.createdAt} className="shrink-0 text-xs text-in-faint" title={formatDayMonth(a.createdAt.slice(0, 10))}>
-                    {formatRelative(a.createdAt)}
+                  <time dateTime={a.createdAt} className="shrink-0 text-xs text-in-faint">
+                    <Labelled as="span" title={formatDayMonth(a.createdAt.slice(0, 10))}><T>{formatRelative(a.createdAt)}</T></Labelled>
                   </time>
                 </li>
               ))}
@@ -261,7 +262,7 @@ async function Overview() {
             title="Score des coachs"
             action={
               <Link href="/insights/coachs#scores" className="text-[0.8rem] font-medium text-in-accent-text hover:underline">
-                Détail
+                <T>Détail</T>
               </Link>
             }
           >
@@ -272,10 +273,10 @@ async function Overview() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{c.name}</span>
                     <span className="block truncate text-xs text-in-muted">
-                      {scores[0] ? `Score n° ${scores[0].number} · prochain : ` : "Premier score : "}
+                      <T>{scores[0] ? `Score n° ${scores[0].number} · prochain : ` : "Premier score : "}
                       {towardsNext}/{SCORE_EVERY} avis
-                      {toSign > 0 && ` · ${toSign} à signer`}
-                      {low > 0 && <span className="text-in-urgent"> · {low} note{low > 1 ? "s" : ""} basse{low > 1 ? "s" : ""}</span>}
+                      {toSign > 0 && ` · ${toSign} à signer`}</T>
+                      {low > 0 && <span className="text-in-urgent"> <T>· {low} note{low > 1 ? "s" : ""} basse{low > 1 ? "s" : ""}</T></span>}
                     </span>
                   </span>
                   {scores[0] && <RatingBadge rating={scores[0].average} withLabel={false} />}
@@ -283,7 +284,7 @@ async function Overview() {
               ))}
             </ul>
             <p className="border-t border-in-border px-5 py-2.5 text-[0.7rem] text-in-faint">
-              Moyenne des {SCORE_EVERY} derniers avis signés, recalculée tous les {SCORE_EVERY} avis · 1–5 pas satisfait · 6–8 correct · 9–10 très satisfait
+              <T>Moyenne des {SCORE_EVERY} derniers avis signés, recalculée tous les {SCORE_EVERY} avis · 1–5 pas satisfait · 6–8 correct · 9–10 très satisfait</T>
             </p>
           </Panel>
         )}

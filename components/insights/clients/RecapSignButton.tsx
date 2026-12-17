@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/insights/i18n";
 import { useRef, useState, useTransition } from "react";
 import { signRecapAsClientAction } from "@/app/(insights)/espace-client/actions";
 import { signRecapAsCoachAction } from "@/app/(insights)/insights/actions";
@@ -40,19 +41,19 @@ export function RecapSignButton({ packId, as }: { packId: string; as: "client" |
           className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--in-accent)]"
         />
         <span>
-          {as === "client"
+          <T>{as === "client"
             ? "Je confirme que ce bilan est exact : j’ai bien effectué ces séances et ces notes sont les miennes."
-            : "Je confirme avoir pris connaissance de ce bilan et des notes données par le client."}
+            : "Je confirme avoir pris connaissance de ce bilan et des notes données par le client."}</T>
         </span>
       </label>
       {error && (
         <p role="alert" className="mt-3 rounded-lg bg-in-urgent-soft px-3 py-2.5 text-[0.8rem] text-in-urgent">
-          {error}
+          <T>{error}</T>
         </p>
       )}
       <div className="mt-4 flex justify-end">
         <button type="button" onClick={sign} disabled={pending || !certified} className={btn("primary")}>
-          {pending ? "Signature…" : "Signer le bilan"}
+          <T>{pending ? "Signature…" : "Signer le bilan"}</T>
         </button>
       </div>
     </div>

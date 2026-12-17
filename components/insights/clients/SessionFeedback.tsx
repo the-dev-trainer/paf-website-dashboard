@@ -1,3 +1,4 @@
+import { Labelled, T } from "@/components/insights/i18n";
 import { RATING_LABEL, ratingLevel, type RatingLevel } from "@/lib/insights/domain/feedback";
 
 const TONE: Record<RatingLevel, { soft: string; solid: string }> = {
@@ -12,13 +13,14 @@ export function RatingBadge({ rating, withLabel = true }: { rating: number; with
   // Averages keep one decimal, written the French way ("8,5").
   const shown = rating.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
   return (
-    <span
+    <Labelled
+      as="span"
       className={`inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap tabular-nums ${TONE[level].soft}`}
       title={`Note du coach : ${shown}/10 (${RATING_LABEL[level]})`}
     >
       {shown}/10
-      {withLabel && <span className="font-medium">· {RATING_LABEL[level]}</span>}
-    </span>
+      {withLabel && <span className="font-medium"><T>· {RATING_LABEL[level]}</T></span>}
+    </Labelled>
   );
 }
 
@@ -34,7 +36,7 @@ export function RatingPicker({
 }) {
   return (
     <div>
-      <div role="radiogroup" aria-label="Note du coach sur 10" className="grid grid-cols-10 gap-1">
+      <Labelled as="div" role="radiogroup" label="Note du coach sur 10" className="grid grid-cols-10 gap-1">
         {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
           const selected = value === n;
           return (
@@ -53,11 +55,11 @@ export function RatingPicker({
             </button>
           );
         })}
-      </div>
+      </Labelled>
       <div className="mt-1.5 flex justify-between text-[0.7rem] text-in-faint">
-        <span>1–5 : pas satisfait</span>
-        <span>6–8 : correct</span>
-        <span>9–10 : très satisfait</span>
+        <span><T>1–5 : pas satisfait</T></span>
+        <span><T>6–8 : correct</T></span>
+        <span><T>9–10 : très satisfait</T></span>
       </div>
       {value !== null && (
         <p className="mt-2">
@@ -73,12 +75,12 @@ export function FeedbackDetails({ experience, discomfort }: { experience: string
   return (
     <dl className="space-y-2 text-[0.8rem] leading-snug">
       <div>
-        <dt className="text-in-faint">Comment s’est passée la séance ?</dt>
-        <dd className="whitespace-pre-line">{experience || "Non renseigné"}</dd>
+        <dt className="text-in-faint"><T>Comment s’est passée la séance ?</T></dt>
+        <dd className="whitespace-pre-line">{experience || <T>Non renseigné</T>}</dd>
       </div>
       <div>
-        <dt className="text-in-faint">Ce avec quoi le client n’a pas été à l’aise</dt>
-        <dd className="whitespace-pre-line">{discomfort || "Non renseigné"}</dd>
+        <dt className="text-in-faint"><T>Ce avec quoi le client n’a pas été à l’aise</T></dt>
+        <dd className="whitespace-pre-line">{discomfort || <T>Non renseigné</T>}</dd>
       </div>
     </dl>
   );

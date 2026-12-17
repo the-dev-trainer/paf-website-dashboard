@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { finalizeDossierAction, saveDossierAction } from "@/app/(insights)/insights/consultations/actions";
@@ -67,6 +68,7 @@ export function DossierForm({
   title: string;
   compteRenduHref: string;
 }) {
+  const tr = useTr();
   const router = useRouter();
   const sections = sectionsFor(kind);
   const [answers, setAnswers] = useState<Answers>(initial);
@@ -180,7 +182,7 @@ export function DossierForm({
             <div className="flex items-baseline gap-2 text-sm">
               <span className="font-semibold">{title}</span>
               <span className="text-in-muted">
-                · {done}/{sections.length} sections
+                <T>· {done}/{sections.length} sections</T>
               </span>
             </div>
             <div className="mt-1.5 h-1.5 max-w-md overflow-hidden rounded-full bg-in-subtle">
@@ -189,24 +191,24 @@ export function DossierForm({
           </div>
           <SaveStatus save={save} onRetry={() => void flush()} />
           <button type="button" className={btn("primary")} disabled={!complete || finalizing} onClick={finalize}>
-            {finalizing ? "Génération…" : "Générer le compte rendu"}
+            <T>{finalizing ? "Génération…" : "Générer le compte rendu"}</T>
           </button>
         </div>
         {!complete && (
           <p className="mt-2 text-xs text-in-faint">
-            Le compte rendu se débloque quand chaque section est marquée « complétée » ou « non réalisée ».
+            <T>Le compte rendu se débloque quand chaque section est marquée « complétée » ou « non réalisée ».</T>
           </p>
         )}
         {finalError && (
           <p role="alert" className="mt-2 text-sm text-in-urgent">
-            {finalError}
+            <T>{finalError}</T>
           </p>
         )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
         {/* Sections */}
-        <nav aria-label="Sections du dossier" className="lg:sticky lg:top-28 lg:self-start">
+        <nav aria-label={tr("Sections du dossier")} className="lg:sticky lg:top-28 lg:self-start">
           <ol className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
             {sections.map((s, i) => (
               <li key={s.key} className="shrink-0">
@@ -222,7 +224,7 @@ export function DossierForm({
                   <span className="min-w-0">
                     <span className="block truncate text-[0.8rem] font-medium lg:whitespace-normal">{s.title}</span>
                     <span className="block text-[0.7rem] text-in-faint">
-                      {states[i] === "skipped" ? "Non réalisée" : states[i] === "done" ? "Complétée" : `${counts[i].filled} champ${counts[i].filled > 1 ? "s" : ""} rempli${counts[i].filled > 1 ? "s" : ""}`}
+                      <T>{states[i] === "skipped" ? "Non réalisée" : states[i] === "done" ? "Complétée" : `${counts[i].filled} champ${counts[i].filled > 1 ? "s" : ""} rempli${counts[i].filled > 1 ? "s" : ""}`}</T>
                     </span>
                   </span>
                 </button>
@@ -235,9 +237,9 @@ export function DossierForm({
         <div className="min-w-0">
           <header className="mb-4">
             <p className="text-[0.7rem] font-semibold tracking-[0.12em] text-in-accent-text uppercase">
-              Section {section.letter}
+              <T>Section {section.letter}
               {state === "skipped" && " · non réalisée"}
-              {state === "done" && " · complétée"}
+              {state === "done" && " · complétée"}</T>
             </p>
             <h2 className="mt-1 text-lg font-semibold">{section.title}</h2>
             <p className="mt-0.5 text-sm text-in-muted">{section.summary}</p>
@@ -266,13 +268,13 @@ export function DossierForm({
           {/* Section status */}
           <div className="mt-6 flex flex-col gap-3 rounded-xl border border-in-border bg-in-surface p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-sm">
-              <p className="font-medium">Cette section est-elle terminée ?</p>
-              <p className="text-xs text-in-muted">« Non réalisée » : la section n’apparaîtra pas dans le compte rendu.</p>
+              <p className="font-medium"><T>Cette section est-elle terminée ?</T></p>
+              <p className="text-xs text-in-muted"><T>« Non réalisée » : la section n’apparaîtra pas dans le compte rendu.</T></p>
             </div>
             <div className="flex flex-wrap gap-2">
               {state !== "todo" && (
                 <button type="button" className={btn("ghost", "sm")} onClick={() => mark("todo")}>
-                  Reprendre
+                  <T>Reprendre</T>
                 </button>
               )}
               <button
@@ -281,7 +283,7 @@ export function DossierForm({
                 aria-pressed={state === "skipped"}
                 onClick={() => mark(state === "skipped" ? "todo" : "skipped")}
               >
-                Non réalisée
+                <T>Non réalisée</T>
               </button>
               <button
                 type="button"
@@ -289,14 +291,14 @@ export function DossierForm({
                 aria-pressed={state === "done"}
                 onClick={() => mark(state === "done" ? "todo" : "done")}
               >
-                <IconCheck className="h-3.5 w-3.5" /> Section complétée
+                <IconCheck className="h-3.5 w-3.5" /> <T>Section complétée</T>
               </button>
             </div>
           </div>
 
           <div className="mt-4 flex justify-between gap-2">
             <button type="button" className={btn("ghost", "sm")} disabled={active === 0} onClick={() => go(active - 1)}>
-              ← {active > 0 ? sections[active - 1].title : "Précédente"}
+              ← {active > 0 ? sections[active - 1].title : <T>Précédente</T>}
             </button>
             {active < sections.length - 1 && (
               <button type="button" className={btn("secondary", "sm")} onClick={() => go(active + 1)}>
@@ -326,7 +328,7 @@ function SaveStatus({ save, onRetry }: { save: Save; onRetry: () => void }) {
       {text}
       {save.state === "error" && (
         <button type="button" onClick={onRetry} className="font-medium underline">
-          Réessayer
+          <T>Réessayer</T>
         </button>
       )}
     </p>
@@ -430,7 +432,7 @@ function FieldView({ field: f, answers, set, ctx }: { field: Field; answers: Ans
               r ? (r.tone ? TONE_BOX[r.tone] : "border-in-border bg-in-subtle text-in-fg") : "border-in-border text-in-faint"
             }`}
           >
-            {r ? r.text : "Calculé automatiquement"}
+            <T>{r ? r.text : "Calculé automatiquement"}</T>
           </p>
         </>
       );
@@ -458,6 +460,7 @@ function FieldView({ field: f, answers, set, ctx }: { field: Field; answers: Ans
 }
 
 function Choice({ field: f, answers, set }: { field: Extract<Field, { type: "choice" }>; answers: Answers; set: Set }) {
+  const tr = useTr();
   const selected = f.multiple ? items(answers, f.key) : [text(answers, f.key)].filter(Boolean);
   const toggle = (o: string) => {
     if (f.multiple) set(f.key, selected.includes(o) ? selected.filter((x) => x !== o) : [...selected, o]);
@@ -488,8 +491,8 @@ function Choice({ field: f, answers, set }: { field: Extract<Field, { type: "cho
       </div>
       {f.other && (
         <input
-          aria-label={`${f.label} : autre`}
-          placeholder="Autre (préciser)"
+          aria-label={tr(`${f.label} : autre`)}
+          placeholder={tr("Autre (préciser)")}
           className={`${inputCls} mt-2 h-9`}
           value={text(answers, `${f.key}.autre`)}
           onChange={(e) => set(`${f.key}.autre`, e.target.value)}
@@ -644,7 +647,7 @@ function Questionnaire({ field: f, answers, set }: { field: Extract<Field, { typ
         ))}
       </ol>
       <p aria-live="polite" className={`mt-2 text-sm font-medium ${score ? TONE_TEXT[score.tone] : "text-in-faint"}`}>
-        {score ? `${score.text}${score.answered < score.total ? ` (${score.answered}/${score.total} réponses)` : ""}` : "Score calculé automatiquement."}
+        <T>{score ? `${score.text}${score.answered < score.total ? ` (${score.answered}/${score.total} réponses)` : ""}` : "Score calculé automatiquement."}</T>
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import Link from "next/link";
 import { useActionState } from "react";
 import type { FormState } from "@/app/(insights)/insights/actions";
@@ -40,6 +41,7 @@ export function ClientForm({
   cancelHref: string;
   submitLabel: string;
 }) {
+  const tr = useTr();
   const [state, formAction, pending] = useActionState(action, {});
   const e = state.errors ?? {};
   const invalid = (k: string) => (e[k] ? { "aria-invalid": true, "aria-describedby": `${k}-error` } : {});
@@ -51,12 +53,12 @@ export function ClientForm({
     <form action={formAction} noValidate className="space-y-6">
       {state.message && (
         <p role="alert" className="rounded-lg bg-in-urgent-soft px-4 py-3 text-sm text-in-urgent">
-          {state.message}
+          <T>{state.message}</T>
         </p>
       )}
 
       <section className="rounded-xl border border-in-border bg-in-surface">
-        <h2 className="border-b border-in-border px-5 py-3.5 text-sm font-semibold">Informations du client</h2>
+        <h2 className="border-b border-in-border px-5 py-3.5 text-sm font-semibold"><T>Informations du client</T></h2>
         <div className="grid gap-5 p-5 sm:grid-cols-2">
           <Field label="Prénom" htmlFor="firstName" error={e.firstName}>
             <input id="firstName" name="firstName" defaultValue={defaults.firstName} autoComplete="off" required className={inputCls} {...invalid("firstName")} />
@@ -68,7 +70,7 @@ export function ClientForm({
             <input id="phone" name="phone" type="tel" defaultValue={defaults.phone} placeholder="06 12 34 56 78" required className={inputCls} {...invalid("phone")} />
           </Field>
           <Field label="Adresse e-mail" htmlFor="email" error={e.email}>
-            <input id="email" name="email" type="email" defaultValue={defaults.email} placeholder="prenom.nom@exemple.fr" required className={inputCls} {...invalid("email")} />
+            <input id="email" name="email" type="email" defaultValue={defaults.email} placeholder={tr("prenom.nom@exemple.fr")} required className={inputCls} {...invalid("email")} />
           </Field>
           <Field label="Coach référent" htmlFor="coachId" error={e.coachId}>
             <select id="coachId" name="coachId" defaultValue={defaults.coachId} className={inputCls} {...invalid("coachId")}>
@@ -81,8 +83,8 @@ export function ClientForm({
           </Field>
           <Field label="Statut" htmlFor="status">
             <select id="status" name="status" defaultValue={defaults.status} className={inputCls}>
-              <option value="active">Actif</option>
-              <option value="inactive">Inactif</option>
+              <option value="active"><T>Actif</T></option>
+              <option value="inactive"><T>Inactif</T></option>
             </select>
           </Field>
         </div>
@@ -90,10 +92,10 @@ export function ClientForm({
 
       <section className="rounded-xl border border-in-border bg-in-surface">
         <div className="border-b border-in-border px-5 py-3.5">
-          <h2 className="text-sm font-semibold">{hasPack ? "Pack de séances" : "Nouveau pack"}</h2>
+          <h2 className="text-sm font-semibold"><T>{hasPack ? "Pack de séances" : "Nouveau pack"}</T></h2>
           {completed > 0 && (
             <p className="mt-0.5 text-xs text-in-muted">
-              {completed} séance{completed > 1 ? "s" : ""} déjà effectuée{completed > 1 ? "s" : ""} sur ce pack.
+              <T>{completed} séance{completed > 1 ? "s" : ""} déjà effectuée{completed > 1 ? "s" : ""} sur ce pack.</T>
             </p>
           )}
         </div>
@@ -107,7 +109,7 @@ export function ClientForm({
             <select id="totalSessions" name="totalSessions" defaultValue={defaults.totalSessions} className={inputCls} {...invalid("totalSessions")}>
               {sizes.map((n) => (
                 <option key={n} value={n} disabled={n < completed}>
-                  {packLabel(n)}
+                  <T>{packLabel(n)}</T>
                 </option>
               ))}
             </select>
@@ -122,7 +124,7 @@ export function ClientForm({
       </section>
 
       <section className="rounded-xl border border-in-border bg-in-surface">
-        <h2 className="border-b border-in-border px-5 py-3.5 text-sm font-semibold">Notes</h2>
+        <h2 className="border-b border-in-border px-5 py-3.5 text-sm font-semibold"><T>Notes</T></h2>
         <div className="p-5">
           <Field label="Notes internes" htmlFor="notes" error={e.notes} hint="Objectifs, blessures, disponibilités. Visibles uniquement par les coachs.">
             <textarea id="notes" name="notes" rows={4} defaultValue={defaults.notes} className={`${inputCls} h-auto py-2.5`} {...invalid("notes")} />
@@ -132,10 +134,10 @@ export function ClientForm({
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Link href={cancelHref} className={btn("secondary")}>
-          Annuler
+          <T>Annuler</T>
         </Link>
         <button type="submit" disabled={pending} className={btn("primary")}>
-          {pending ? "Enregistrement…" : submitLabel}
+          <T>{pending ? "Enregistrement…" : submitLabel}</T>
         </button>
       </div>
     </form>

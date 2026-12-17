@@ -8,6 +8,7 @@ import { formatDateLong, formatRelative } from "@/lib/insights/domain/dates";
 import { notificationMessage } from "@/lib/insights/services/notifications";
 import { listNotifications } from "@/lib/insights/services/queries";
 import { presenceFor } from "@/lib/insights/services/presence";
+import { messagesFor } from "@/lib/insights/i18n/messages";
 import { readPrefs } from "@/lib/insights/prefs";
 
 // Private, per-request area: no static shell to validate.
@@ -52,6 +53,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       unread={unread}
       isAdmin={coach.isAdmin}
       prefs={prefs}
+      messages={messagesFor(prefs.locale)}
       // Loading this page is itself a sign of presence.
       presence={presence && { ...presence, [coach.id]: "online" }}
     >

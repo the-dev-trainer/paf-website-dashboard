@@ -1,3 +1,4 @@
+import { T } from "@/components/insights/i18n";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -42,18 +43,18 @@ async function Dossier({ params }: { params: Promise<{ id: string }> }) {
       <>
         {header}
         <Panel bodyClassName="p-6">
-          <p className="text-sm font-semibold">Le dossier n’est pas encore commencé.</p>
+          <p className="text-sm font-semibold"><T>Le dossier n’est pas encore commencé.</T></p>
           <p className="mt-1 max-w-xl text-sm text-in-muted">
-            {kind === "checking"
+            <T>{kind === "checking"
               ? "Le checking reprend le dossier médical, le point précédent et les séances des 3 derniers mois pour calculer l’évolution."
               : kind === "suivi"
               ? "Le point du mois reprend les mesures M0 du dossier médical et le point précédent pour calculer l’évolution."
               : "Le dossier suit la fiche PAF : identification, anamnèse, examen, biologie, synthèse et plan d’action."}{" "}
-            {sectionsFor(kind).length} sections, enregistrées au fur et à mesure.
+            {sectionsFor(kind).length} sections, enregistrées au fur et à mesure.</T>
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             {c.status === "cancelled" ? (
-              <p className="text-sm text-in-urgent">Cette consultation est annulée.</p>
+              <p className="text-sm text-in-urgent"><T>Cette consultation est annulée.</T></p>
             ) : (
               <StartDossierButton consultationId={c.id} href={`${base}/dossier`} label="Commencer le dossier" />
             )}

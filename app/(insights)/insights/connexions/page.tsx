@@ -1,3 +1,4 @@
+import { T } from "@/components/insights/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -31,7 +32,7 @@ async function Connections() {
       <AutoRefresh />
       {!available && (
         <p role="alert" className="mb-6 rounded-xl bg-in-warn-soft p-4 text-sm text-in-warn">
-          Le suivi des connexions n’est pas encore actif : exécutez la dernière migration Supabase.
+          <T>Le suivi des connexions n’est pas encore actif : exécutez la dernière migration Supabase.</T>
         </p>
       )}
       <div className="grid items-start gap-6 xl:grid-cols-2">
@@ -49,7 +50,7 @@ function People({ title, people, empty }: { title: string; people: Connection[];
       title={title}
       action={
         <span className="text-xs text-in-muted tabular-nums">
-          {online}/{people.length} en ligne
+          <T>{online}/{people.length} en ligne</T>
         </span>
       }
     >
@@ -75,16 +76,16 @@ function People({ title, people, empty }: { title: string; people: Connection[];
                 </div>
               </div>
               {p.recent.length === 0 ? (
-                <p className="mt-2 pl-[3.125rem] text-xs text-in-faint">Aucune activité récente.</p>
+                <p className="mt-2 pl-[3.125rem] text-xs text-in-faint"><T>Aucune activité récente.</T></p>
               ) : (
                 <details className="mt-2 pl-[3.125rem]">
                   <summary className="cursor-pointer text-xs text-in-muted select-none">
-                    {p.recent[0].message} <span className="text-in-faint">({formatRelative(p.recent[0].createdAt)})</span>
+                    <T>{p.recent[0].message}</T> <span className="text-in-faint"><T>({formatRelative(p.recent[0].createdAt)})</T></span>
                   </summary>
                   <ol className="mt-2 space-y-1.5 border-l border-in-border pl-3">
                     {p.recent.slice(1).map((a) => (
                       <li key={a.id} className="text-xs">
-                        {a.message} <time dateTime={a.createdAt} className="text-in-faint">({formatRelative(a.createdAt)})</time>
+                        <T>{a.message}</T> <time dateTime={a.createdAt} className="text-in-faint"><T>({formatRelative(a.createdAt)})</T></time>
                       </li>
                     ))}
                   </ol>

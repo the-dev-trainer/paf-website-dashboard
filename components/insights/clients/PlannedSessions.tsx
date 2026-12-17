@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/insights/i18n";
 import { useActionState, useState, useTransition } from "react";
 import { cancelBookingAction, scheduleBookingAction, type FormState } from "@/app/(insights)/insights/actions";
 import { formatDate, formatWeekday } from "@/lib/insights/domain/dates";
@@ -52,17 +53,17 @@ export function PlannedSessions({
     <section className="rounded-xl border border-in-border bg-in-surface">
       <header className="flex min-h-13 flex-wrap items-center justify-between gap-3 border-b border-in-border px-5 py-2">
         <div className="flex items-center gap-3">
-          <h2 className="text-sm font-semibold">Séances planifiées</h2>
+          <h2 className="text-sm font-semibold"><T>Séances planifiées</T></h2>
           {cancellations && (
             <Pill tone={cancellations.locked ? "urgent" : cancellations.used > 0 ? "warn" : "neutral"}>
-              {cancellations.used}/{cancellations.max} annulations du client
+              <T>{cancellations.used}/{cancellations.max} annulations du client</T>
             </Pill>
           )}
         </div>
         {canSchedule && (
           <button type="button" onClick={() => setOpen(true)} className={btn("secondary", "sm")}>
             <IconPlus className="h-4 w-4" />
-            Planifier
+            <T>Planifier</T>
           </button>
         )}
       </header>
@@ -78,18 +79,18 @@ export function PlannedSessions({
           {bookings.map((b) => (
             <li key={b.id} className="flex items-center gap-4 px-5 py-3">
               <span className="flex h-10 w-12 shrink-0 flex-col items-center justify-center rounded-md bg-in-accent-soft text-in-accent-text">
-                <span className="text-[0.65rem] leading-none uppercase">{formatWeekday(b.date)}</span>
+                <span className="text-[0.65rem] leading-none uppercase"><T>{formatWeekday(b.date)}</T></span>
                 <span className="mt-0.5 text-sm leading-none font-semibold">{b.date.slice(8)}</span>
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">{formatDate(b.date)}</p>
+                <p className="text-sm font-medium"><T>{formatDate(b.date)}</T></p>
                 <p className="text-xs text-in-muted">
-                  {b.time}
-                  {b.date === today && " · aujourd’hui"}
+                  <T>{b.time}
+                  {b.date === today && " · aujourd’hui"}</T>
                 </p>
               </div>
               <button type="button" onClick={() => setTarget(b)} className={btn("ghost", "sm")}>
-                Annuler
+                <T>Annuler</T>
               </button>
             </li>
           ))}
@@ -113,15 +114,15 @@ export function PlannedSessions({
           </div>
           {state.message && !state.ok && (
             <p role="alert" className="text-[0.8rem] text-in-urgent">
-              {state.message}
+              <T>{state.message}</T>
             </p>
           )}
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => setOpen(false)} disabled={pending} className={btn("secondary")}>
-              Fermer
+              <T>Fermer</T>
             </button>
             <button type="submit" disabled={pending} className={btn("primary")}>
-              {pending ? "Enregistrement…" : "Planifier la séance"}
+              <T>{pending ? "Enregistrement…" : "Planifier la séance"}</T>
             </button>
           </div>
         </form>
@@ -134,18 +135,18 @@ export function PlannedSessions({
         description={
           target && (
             <>
-              Séance du {formatDate(target.date)} à {target.time}. Une annulation faite par le coach ne compte pas
-              dans la limite du client.
+              <T>Séance du {formatDate(target.date)} à {target.time}. Une annulation faite par le coach ne compte pas
+              dans la limite du client.</T>
             </>
           )
         }
       >
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={() => setTarget(null)} disabled={cancelling} className={btn("secondary")}>
-            Garder la séance
+            <T>Garder la séance</T>
           </button>
           <button type="button" onClick={confirmCancel} disabled={cancelling} className={btn("danger")}>
-            {cancelling ? "Annulation…" : "Annuler la séance"}
+            <T>{cancelling ? "Annulation…" : "Annuler la séance"}</T>
           </button>
         </div>
       </Dialog>

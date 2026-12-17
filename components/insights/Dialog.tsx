@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import { useEffect, useRef } from "react";
 import { IconClose } from "./icons";
 
@@ -19,6 +20,7 @@ export function Dialog({
   wide?: boolean;
   children: React.ReactNode;
 }) {
+  const tr = useTr();
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -41,14 +43,14 @@ export function Dialog({
           <div className="mb-5 flex items-start justify-between gap-4">
             <div>
               <h2 id="dialog-title" className="text-base font-semibold">
-                {title}
+                <T>{title}</T>
               </h2>
-              {description && <div className="mt-1 text-sm text-in-muted">{description}</div>}
+              {description && <div className="mt-1 text-sm text-in-muted"><T>{description}</T></div>}
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Fermer"
+              aria-label={tr("Fermer")}
               className="-m-1.5 rounded-md p-1.5 text-in-faint transition-colors hover:bg-in-subtle hover:text-in-fg"
             >
               <IconClose className="h-4 w-4" />

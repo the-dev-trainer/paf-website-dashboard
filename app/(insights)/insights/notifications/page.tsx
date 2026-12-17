@@ -1,3 +1,4 @@
+import { Labelled, T } from "@/components/insights/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -54,7 +55,7 @@ async function Notifications({ searchParams }: { searchParams: PageProps<"/insig
             <form action={markAllNotificationsReadAction}>
               <button type="submit" className={btn("secondary")}>
                 <IconCheck className="h-4 w-4" />
-                Tout marquer comme lu
+                <T>Tout marquer comme lu</T>
               </button>
             </form>
           ) : undefined
@@ -62,7 +63,7 @@ async function Notifications({ searchParams }: { searchParams: PageProps<"/insig
       />
 
       <section className="overflow-hidden rounded-xl border border-in-border bg-in-surface">
-        <nav aria-label="Filtrer les notifications" className="flex gap-1 border-b border-in-border p-3">
+        <Labelled as="nav" label="Filtrer les notifications" className="flex gap-1 border-b border-in-border p-3">
           {[
             { href: "/insights/notifications", label: "Toutes", n: all.length, active: !onlyUnread },
             { href: "/insights/notifications?vue=non-lues", label: "Non lues", n: unread, active: onlyUnread },
@@ -75,11 +76,11 @@ async function Notifications({ searchParams }: { searchParams: PageProps<"/insig
                 t.active ? "bg-in-accent-soft text-in-accent-text" : "text-in-muted hover:bg-in-subtle hover:text-in-fg"
               }`}
             >
-              {t.label}
+              <T>{t.label}</T>
               <span className={`text-xs tabular-nums ${t.active ? "" : "text-in-faint"}`}>{t.n}</span>
             </Link>
           ))}
-        </nav>
+        </Labelled>
 
         {list.length === 0 ? (
           <EmptyState
@@ -99,10 +100,10 @@ async function Notifications({ searchParams }: { searchParams: PageProps<"/insig
                       <p className="text-sm font-semibold">{title}</p>
                       <p className="mt-1 text-sm text-in-muted">{body}</p>
                       <p className="mt-1 text-xs text-in-faint">
-                        {formatRelative(n.createdAt)}
+                        <T>{formatRelative(n.createdAt)}
                         {PACK_KINDS.has(n.kind) &&
                           ` · ${n.remaining} séance${n.remaining > 1 ? "s" : ""} restante${n.remaining > 1 ? "s" : ""} sur ${n.total}`}
-                        {n.readAt && " · lue"}
+                        {n.readAt && " · lue"}</T>
                       </p>
                     </div>
                   </div>
@@ -110,13 +111,13 @@ async function Notifications({ searchParams }: { searchParams: PageProps<"/insig
                     {!n.readAt && (
                       <form action={markNotificationReadAction.bind(null, n.id)}>
                         <button type="submit" className={btn("ghost", "sm")}>
-                          Marquer comme lue
+                          <T>Marquer comme lue</T>
                         </button>
                       </form>
                     )}
                     <form action={openNotificationAction.bind(null, n.id)}>
                       <button type="submit" className={btn("secondary", "sm")}>
-                        Voir la fiche
+                        <T>Voir la fiche</T>
                       </button>
                     </form>
                   </div>

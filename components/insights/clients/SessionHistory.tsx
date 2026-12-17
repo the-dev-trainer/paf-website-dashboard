@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import { useActionState, useState } from "react";
 import { voidSessionAction, type FormState } from "@/app/(insights)/insights/actions";
 import { formatDate, formatRelative } from "@/lib/insights/domain/dates";
@@ -58,16 +59,16 @@ export function SessionHistory({
                     voided ? "bg-in-subtle text-in-faint" : "bg-in-accent-soft text-in-accent-text"
                   }`}
                 >
-                  {voided ? "Ann." : `${order.get(s.id)}/${total}`}
+                  <T>{voided ? "Ann." : `${order.get(s.id)}/${total}`}</T>
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className={`text-sm font-medium ${voided ? "text-in-faint line-through" : ""}`}>
-                    Séance du {formatDate(s.performedOn)}
+                    <T>Séance du {formatDate(s.performedOn)}</T>
                   </p>
                   <p className="truncate text-xs text-in-muted">
-                    {voided
+                    <T>{voided
                       ? `Annulée ${s.voidedAt ? formatRelative(s.voidedAt) : ""} : ${s.voidReason}`
-                      : `Enregistrée ${formatRelative(s.recordedAt)}`}
+                      : `Enregistrée ${formatRelative(s.recordedAt)}`}</T>
                   </p>
                 </div>
                 {showFeedback && s.feedbackRating !== null && !voided && (
@@ -77,24 +78,24 @@ export function SessionHistory({
                 {!voided && !s.clientSignedAt && (
                   <button type="button" onClick={() => setTarget(s)} className={btn("ghost", "sm")}>
                     <IconUndo className="h-4 w-4" />
-                    Corriger
+                    <T>Corriger</T>
                   </button>
                 )}
               </div>
               {hasFeedback && !voided && (
                 <details className="group mt-2 ml-16">
                   <summary className="cursor-pointer text-xs font-medium text-in-accent-text select-none hover:underline">
-                    Retour du client
+                    <T>Retour du client</T>
                   </summary>
                   <div className="mt-2 rounded-lg bg-in-subtle px-3 py-2.5">
                     <FeedbackDetails experience={s.feedbackExperience} discomfort={s.feedbackDiscomfort} />
                     {s.clientSignedAt && (
                       <p className="mt-2.5 border-t border-in-border pt-2 text-[0.72rem] text-in-muted">
-                        Signé par le client {formatRelative(s.clientSignedAt)}
+                        <T>Signé par le client {formatRelative(s.clientSignedAt)}
                         {s.clientChangedFeedback &&
                           (s.feedbackRatingByCoach !== null && s.feedbackRatingByCoach !== s.feedbackRating
                             ? ` · le client a corrigé la note saisie (${s.feedbackRatingByCoach}/10 → ${s.feedbackRating}/10)`
-                            : " · le client a corrigé les réponses saisies")}
+                            : " · le client a corrigé les réponses saisies")}</T>
                       </p>
                     )}
                   </div>
@@ -110,33 +111,35 @@ export function SessionHistory({
 }
 
 function SignatureStatus({ session, clientHasAccess }: { session: SessionView; clientHasAccess: boolean }) {
+  const tr = useTr();
   if (session.clientSignedAt)
     return (
       <span
-        title={session.clientChangedFeedback ? "Signé après correction par le client" : "Signé par le client"}
+        title={tr(session.clientChangedFeedback ? "Signé après correction par le client" : "Signé par le client")}
         className={`inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs font-medium whitespace-nowrap ${
           session.clientChangedFeedback ? "bg-in-warn-soft text-in-warn" : "bg-in-ok-soft text-in-ok"
         }`}
       >
         <IconCheck className="h-3.5 w-3.5" />
-        {session.clientChangedFeedback ? "Signé, corrigé" : "Signé"}
+        <T>{session.clientChangedFeedback ? "Signé, corrigé" : "Signé"}</T>
       </span>
     );
   return (
     <span
       title={
-        clientHasAccess
+        tr(clientHasAccess
           ? "Le client doit signer son retour depuis son espace"
-          : "Le client n’a pas d’accès actif à son espace : il ne peut pas signer"
+          : "Le client n’a pas d’accès actif à son espace : il ne peut pas signer")
       }
       className="inline-flex h-6 items-center rounded-full bg-in-subtle px-2 text-xs font-medium whitespace-nowrap text-in-muted"
     >
-      {clientHasAccess ? "À signer" : "Sans accès client"}
+      <T>{clientHasAccess ? "À signer" : "Sans accès client"}</T>
     </span>
   );
 }
 
 function VoidDialog({ session, onClose }: { session: SessionView | null; onClose: () => void }) {
+  const tr = useTr();
   const toast = useToast();
   const [state, action, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
     const result = await voidSessionAction(prev, fd);
@@ -157,10 +160,10 @@ function VoidDialog({ session, onClose }: { session: SessionView | null; onClose
       <form action={action}>
         <input type="hidden" name="sessionId" value={session?.id ?? ""} />
         <p className="text-sm leading-relaxed text-in-muted">
-          La séance sera marquée comme annulée et ne sera plus comptée. Elle reste visible dans l’historique avec la raison indiquée.
+          <T>La séance sera marquée comme annulée et ne sera plus comptée. Elle reste visible dans l’historique avec la raison indiquée.</T>
         </p>
         <label htmlFor="reason" className="mt-5 mb-1.5 block text-[0.8rem] font-medium">
-          Raison de la correction
+          <T>Raison de la correction</T>
         </label>
         <textarea
           id="reason"
@@ -169,20 +172,20 @@ function VoidDialog({ session, onClose }: { session: SessionView | null; onClose
           required
           minLength={3}
           maxLength={240}
-          placeholder="Ex. : séance enregistrée sur le mauvais client"
+          placeholder={tr("Ex. : séance enregistrée sur le mauvais client")}
           className={`${inputCls} h-auto py-2.5`}
         />
         {state.message && !state.ok && (
           <p role="alert" className="mt-3 text-[0.8rem] text-in-urgent">
-            {state.message}
+            <T>{state.message}</T>
           </p>
         )}
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={onClose} disabled={pending} className={btn("secondary")}>
-            Annuler
+            <T>Annuler</T>
           </button>
           <button type="submit" disabled={pending} className={btn("danger")}>
-            {pending ? "Correction…" : "Annuler cette séance"}
+            <T>{pending ? "Correction…" : "Annuler cette séance"}</T>
           </button>
         </div>
       </form>

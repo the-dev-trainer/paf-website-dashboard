@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { BEAT_MS, IDLE_MS, PRESENCE_LABEL, type PresenceMap, type PresenceState } from "@/lib/insights/domain/presence";
@@ -72,17 +73,18 @@ const DOT: Record<PresenceState, string> = { online: "bg-[#22c55e]", idle: "bg-[
 
 /** Green: connected · yellow: idle · red: disconnected. Sits on the corner of an avatar. */
 export function PresenceDot({ id, size }: { id: string; size: number }) {
+  const tr = useTr();
   const states = useContext(PresenceContext);
   if (!states) return null;
   const state = states[id] ?? "offline";
   const dot = Math.max(9, Math.round(size * 0.28));
   return (
     <span
-      title={PRESENCE_LABEL[state]}
+      title={tr(PRESENCE_LABEL[state])}
       className={`absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-in-surface ${DOT[state]}`}
       style={{ width: dot, height: dot }}
     >
-      <span className="sr-only">{PRESENCE_LABEL[state]}</span>
+      <span className="sr-only"><T>{PRESENCE_LABEL[state]}</T></span>
     </span>
   );
 }
@@ -94,8 +96,8 @@ export function PresenceText({ id, lastSeen, page }: { id: string; lastSeen: str
   const detail = state === "offline" ? (lastSeen ? `vu ${lastSeen}` : "jamais vu") : page;
   return (
     <>
-      {PRESENCE_LABEL[state]}
-      {detail && ` · ${detail}`}
+      <T>{PRESENCE_LABEL[state]}
+      {detail && ` · ${detail}`}</T>
     </>
   );
 }

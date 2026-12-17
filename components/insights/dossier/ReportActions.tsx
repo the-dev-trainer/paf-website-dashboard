@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/insights/i18n";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { openDossierAction, reopenDossierAction, sendReportAction } from "@/app/(insights)/insights/consultations/actions";
@@ -54,26 +55,26 @@ export function ReportActions({
     <div className="mb-5 rounded-xl border border-in-border bg-in-surface p-4">
       <div className="flex flex-wrap items-center gap-2">
         <a href={`${pdfHref}?download=1`} className={btn("primary", "sm")}>
-          Télécharger le PDF
+          <T>Télécharger le PDF</T>
         </a>
         <a href={pdfHref} target="_blank" rel="noopener" className={btn("secondary", "sm")}>
-          Ouvrir · imprimer
+          <T>Ouvrir · imprimer</T>
         </a>
         <button type="button" className={btn("secondary", "sm")} onClick={() => setOpen(true)}>
-          <IconMail className="h-3.5 w-3.5" /> Envoyer au client
+          <IconMail className="h-3.5 w-3.5" /> <T>Envoyer au client</T>
         </button>
         <button type="button" className={`${btn("ghost", "sm")} sm:ml-auto`} onClick={reopen} disabled={reopening}>
-          <IconEdit className="h-3.5 w-3.5" /> {reopening ? "Ouverture…" : "Modifier le dossier"}
+          <IconEdit className="h-3.5 w-3.5" /> <T>{reopening ? "Ouverture…" : "Modifier le dossier"}</T>
         </button>
       </div>
       <p className="mt-3 text-xs text-in-muted">
-        {sent
+        <T>{sent
           ? `Envoyé le ${new Date(sent.at).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })} à ${sent.to}, par ${sent.by}.`
-          : "Pas encore envoyé au client."}
+          : "Pas encore envoyé au client."}</T>
       </p>
       {message && (
         <p role="status" className={`mt-2 text-sm ${message.ok ? "text-in-ok" : "text-in-urgent"}`}>
-          {message.text}
+          <T>{message.text}</T>
         </p>
       )}
 
@@ -86,22 +87,22 @@ export function ReportActions({
         <form onSubmit={send} className="space-y-4">
           <div>
             <label htmlFor="report-to" className="mb-1.5 block text-[0.8rem] font-medium">
-              Adresse e-mail du client
+              <T>Adresse e-mail du client</T>
             </label>
             <input id="report-to" type="email" required className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} />
-            {sent && <p className="mt-1.5 text-xs text-in-faint">Déjà envoyé à {sent.to} : un nouvel envoi repart avec la version actuelle.</p>}
+            {sent && <p className="mt-1.5 text-xs text-in-faint"><T>Déjà envoyé à {sent.to} : un nouvel envoi repart avec la version actuelle.</T></p>}
           </div>
           {message && !message.ok && (
             <p role="alert" className="text-sm text-in-urgent">
-              {message.text}
+              <T>{message.text}</T>
             </p>
           )}
           <div className="flex justify-end gap-2">
             <button type="button" className={btn("ghost")} onClick={() => setOpen(false)}>
-              Annuler
+              <T>Annuler</T>
             </button>
             <button type="submit" className={btn("primary")} disabled={sending}>
-              {sending ? "Envoi…" : "Envoyer"}
+              <T>{sending ? "Envoi…" : "Envoyer"}</T>
             </button>
           </div>
         </form>
@@ -142,11 +143,11 @@ export function StartDossierButton({
           })
         }
       >
-        {pending ? "Ouverture…" : label}
+        <T>{pending ? "Ouverture…" : label}</T>
       </button>
       {error && (
         <span role="alert" className="text-xs text-in-urgent">
-          {error}
+          <T>{error}</T>
         </span>
       )}
     </>

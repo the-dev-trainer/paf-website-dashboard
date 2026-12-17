@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
@@ -34,6 +35,7 @@ export function PurchaseDecision({
   reference: string;
   amount: number;
 }) {
+  const tr = useTr();
   const toast = useToast();
   const [pending, start] = useTransition();
   const [rejecting, setRejecting] = useState(false);
@@ -41,7 +43,7 @@ export function PurchaseDecision({
   const approve = () => {
     if (
       !window.confirm(
-        `Valider l’achat de ${member} ?\n\nConfirmez seulement si vous avez vu ${formatPrice(amount)} reçus sur Wave avec la référence ${reference}. ${member} pourra alors télécharger « ${title} ».`,
+        tr(`Valider l’achat de ${member} ?\n\nConfirmez seulement si vous avez vu ${formatPrice(amount)} reçus sur Wave avec la référence ${reference}. ${member} pourra alors télécharger « ${title} ».`),
       )
     )
       return;
@@ -55,11 +57,11 @@ export function PurchaseDecision({
     <div className="flex flex-wrap gap-2">
       <button type="button" disabled={pending} onClick={approve} className={btn("primary", "sm")}>
         <IconCheck className="h-4 w-4" />
-        {pending ? "…" : "Valider"}
+        <T>{pending ? "…" : "Valider"}</T>
       </button>
       <button type="button" disabled={pending} onClick={() => setRejecting(true)} className={btn("ghost", "sm")}>
         <IconClose className="h-4 w-4" />
-        Refuser
+        <T>Refuser</T>
       </button>
       <RejectDialog
         key={String(rejecting)}
@@ -117,7 +119,7 @@ function RejectDialog({
     >
       <form onSubmit={submit} noValidate className="space-y-5">
         <fieldset>
-          <legend className="mb-2 text-[0.8rem] font-medium">Motif</legend>
+          <legend className="mb-2 text-[0.8rem] font-medium"><T>Motif</T></legend>
           <div className="space-y-2">
             {REJECT_REASONS.map((r) => (
               <label
@@ -136,7 +138,7 @@ function RejectDialog({
                   className="mt-0.5 accent-in-accent"
                 />
                 <span>
-                  <span className="block font-medium">{r.label}</span>
+                  <span className="block font-medium"><T>{r.label}</T></span>
                   <span className="block text-xs text-in-muted">{r.buyer}</span>
                 </span>
               </label>
@@ -160,16 +162,16 @@ function RejectDialog({
         )}
         {error && reason !== "insufficient" && (
           <p role="alert" className="text-[0.8rem] text-in-urgent">
-            {error}
+            <T>{error}</T>
           </p>
         )}
-        <p className="text-[0.8rem] text-in-muted">Le client est prévenu par e-mail, avec le motif, et peut envoyer une nouvelle référence.</p>
+        <p className="text-[0.8rem] text-in-muted"><T>Le client est prévenu par e-mail, avec le motif, et peut envoyer une nouvelle référence.</T></p>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={onClose} disabled={pending} className={btn("secondary")}>
-            Annuler
+            <T>Annuler</T>
           </button>
           <button type="submit" disabled={pending} className={btn("primary")}>
-            {pending ? "Enregistrement…" : "Refuser l’achat"}
+            <T>{pending ? "Enregistrement…" : "Refuser l’achat"}</T>
           </button>
         </div>
       </form>
@@ -219,18 +221,19 @@ async function upload(kind: "pdf" | "cover", file: File, onProgress: (p: number)
 
 /** "Ajouter un e-book" or the edit button of one, opening the form. */
 export function EbookEditor({ ebook }: { ebook?: EditableEbook }) {
+  const tr = useTr();
   const [open, setOpen] = useState(false);
   return (
     <>
       {ebook ? (
-        <button type="button" onClick={() => setOpen(true)} className={btn("ghost", "sm")} aria-label={`Modifier « ${ebook.title} »`}>
+        <button type="button" onClick={() => setOpen(true)} className={btn("ghost", "sm")} aria-label={tr(`Modifier « ${ebook.title} »`)}>
           <IconEdit className="h-4 w-4" />
-          Modifier
+          <T>Modifier</T>
         </button>
       ) : (
         <button type="button" onClick={() => setOpen(true)} className={btn("primary", "sm")}>
           <IconPlus className="h-4 w-4" />
-          Ajouter un e-book
+          <T>Ajouter un e-book</T>
         </button>
       )}
       <EbookDialog key={String(open)} open={open} onClose={() => setOpen(false)} ebook={ebook} />
@@ -239,6 +242,7 @@ export function EbookEditor({ ebook }: { ebook?: EditableEbook }) {
 }
 
 function EbookDialog({ open, onClose, ebook }: { open: boolean; onClose: () => void; ebook?: EditableEbook }) {
+  const tr = useTr();
   const toast = useToast();
   const router = useRouter();
   const [title, setTitle] = useState(ebook?.title ?? "");
@@ -293,7 +297,7 @@ function EbookDialog({ open, onClose, ebook }: { open: boolean; onClose: () => v
   };
 
   const remove = () => {
-    if (!ebook || !window.confirm(`Supprimer « ${ebook.title} » du catalogue ? Le PDF et la couverture seront effacés.`)) return;
+    if (!ebook || !window.confirm(tr(`Supprimer « ${ebook.title} » du catalogue ? Le PDF et la couverture seront effacés.`))) return;
     startDelete(async () => {
       const r = await deleteEbookAction(ebook.id);
       if (!r.ok) return setError(r.message);
@@ -377,29 +381,29 @@ function EbookDialog({ open, onClose, ebook }: { open: boolean; onClose: () => v
         <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-in-border px-3 py-3 text-sm">
           <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} className="mt-0.5 accent-in-accent" />
           <span>
-            <span className="block font-medium">En vente sur le site</span>
+            <span className="block font-medium"><T>En vente sur le site</T></span>
             <span className="block text-xs text-in-muted">
-              Décochez pour le retirer du catalogue. Les acheteurs validés gardent leur accès.
+              <T>Décochez pour le retirer du catalogue. Les acheteurs validés gardent leur accès.</T>
             </span>
           </span>
         </label>
         {error && (
           <p role="alert" className="rounded-lg bg-in-urgent-soft px-3 py-2.5 text-[0.8rem] text-in-urgent">
-            {error}
+            <T>{error}</T>
           </p>
         )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
           {ebook && ebook.purchases === 0 && (
             <button type="button" onClick={remove} disabled={busy || deleting} className={`${btn("ghost")} sm:mr-auto`}>
-              Supprimer
+              <T>Supprimer</T>
             </button>
           )}
           {progress && <p className="text-[0.8rem] text-in-muted sm:mr-auto">{progress}</p>}
           <button type="button" onClick={onClose} disabled={busy} className={btn("secondary")}>
-            Annuler
+            <T>Annuler</T>
           </button>
           <button type="submit" disabled={busy || title.trim().length < 2 || !slug} className={btn("primary")}>
-            {busy ? "Enregistrement…" : "Enregistrer"}
+            <T>{busy ? "Enregistrement…" : "Enregistrer"}</T>
           </button>
         </div>
       </form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import {
@@ -19,13 +20,14 @@ import { btn, Field, inputCls } from "../ui";
 /* ------------------------------------------------------------------ */
 
 export function PaymentDecision({ paymentId, member, reference }: { paymentId: string; member: string; reference: string }) {
+  const tr = useTr();
   const toast = useToast();
   const [pending, start] = useTransition();
   const run = (confirmIt: boolean) => {
     const question = confirmIt
       ? `Confirmer le paiement de ${member} (réf. ${reference}) ? Son accès s’ouvre pour 30 jours.`
       : `Paiement introuvable ? ${member} sera prévenu par e-mail et pourra renvoyer une référence.`;
-    if (!window.confirm(question)) return;
+    if (!window.confirm(tr(question))) return;
     start(async () => {
       const r = await (confirmIt ? confirmProgrammePaymentAction : rejectProgrammePaymentAction)(paymentId);
       toast({ tone: r.ok ? "success" : "error", title: r.message });
@@ -34,10 +36,10 @@ export function PaymentDecision({ paymentId, member, reference }: { paymentId: s
   return (
     <div className="flex flex-wrap gap-2">
       <button type="button" disabled={pending} onClick={() => run(true)} className={btn("primary", "sm")}>
-        {pending ? "…" : "Confirmer le paiement"}
+        <T>{pending ? "…" : "Confirmer le paiement"}</T>
       </button>
       <button type="button" disabled={pending} onClick={() => run(false)} className={btn("ghost", "sm")}>
-        Introuvable
+        <T>Introuvable</T>
       </button>
     </div>
   );
@@ -51,6 +53,7 @@ const ACCEPT = "video/mp4,video/quicktime,video/webm,video/x-m4v";
 
 /** Sends the file straight to storage (with progress), then lists it in the month. */
 export function VideoUploader({ slug, month }: { slug: string; month: number }) {
+  const tr = useTr();
   const toast = useToast();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -123,7 +126,7 @@ export function VideoUploader({ slug, month }: { slug: string; month: number }) 
   if (!open)
     return (
       <button type="button" onClick={() => setOpen(true)} className={btn("secondary", "sm")}>
-        + Ajouter une vidéo
+        <T>+ Ajouter une vidéo</T>
       </button>
     );
 
@@ -152,7 +155,7 @@ export function VideoUploader({ slug, month }: { slug: string; month: number }) 
           required
           maxLength={120}
           disabled={busy}
-          placeholder="Ex. : Séance 1 : mobilité du bas du corps"
+          placeholder={tr("Ex. : Séance 1 : mobilité du bas du corps")}
           className={inputCls}
         />
       </Field>
@@ -164,7 +167,7 @@ export function VideoUploader({ slug, month }: { slug: string; month: number }) 
           maxLength={2000}
           rows={3}
           disabled={busy}
-          placeholder="Matériel, consignes, nombre de répétitions…"
+          placeholder={tr("Matériel, consignes, nombre de répétitions…")}
           className={`${inputCls} h-auto py-2`}
         />
       </Field>
@@ -174,20 +177,20 @@ export function VideoUploader({ slug, month }: { slug: string; month: number }) 
             <div className="h-full bg-in-accent transition-[width]" style={{ width: `${progress}%` }} />
           </div>
           <p className="mt-1.5 text-xs text-in-muted tabular-nums">
-            {progress! < 100 ? `Envoi… ${progress} %` : "Enregistrement…"}
+            <T>{progress! < 100 ? `Envoi… ${progress} %` : "Enregistrement…"}</T>
           </p>
         </div>
       )}
       <div className="flex gap-2">
         <button type="submit" disabled={busy || !file || !title.trim()} className={btn("primary", "sm")}>
-          Envoyer la vidéo
+          <T>Envoyer la vidéo</T>
         </button>
         <button
           type="button"
           onClick={() => (busy ? xhr.current?.abort() : reset())}
           className={btn("ghost", "sm")}
         >
-          Annuler
+          <T>Annuler</T>
         </button>
       </div>
     </form>
@@ -207,6 +210,7 @@ export function VideoRowActions({
   first: boolean;
   last: boolean;
 }) {
+  const tr = useTr();
   const toast = useToast();
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
@@ -229,21 +233,21 @@ export function VideoRowActions({
         }}
         className="mt-3 w-full space-y-3"
       >
-        <input value={t} onChange={(e) => setT(e.target.value)} required maxLength={120} className={inputCls} aria-label="Titre" />
+        <input value={t} onChange={(e) => setT(e.target.value)} required maxLength={120} className={inputCls} aria-label={tr("Titre")} />
         <textarea
           value={d}
           onChange={(e) => setD(e.target.value)}
           maxLength={2000}
           rows={3}
           className={`${inputCls} h-auto py-2`}
-          aria-label="Description"
+          aria-label={tr("Description")}
         />
         <div className="flex gap-2">
           <button type="submit" disabled={pending} className={btn("primary", "sm")}>
-            Enregistrer
+            <T>Enregistrer</T>
           </button>
           <button type="button" onClick={() => setEditing(false)} className={btn("ghost", "sm")}>
-            Annuler
+            <T>Annuler</T>
           </button>
         </div>
       </form>
@@ -255,7 +259,7 @@ export function VideoRowActions({
         type="button"
         disabled={pending || first}
         onClick={() => run(() => moveVideoAction(id, -1))}
-        aria-label="Monter"
+        aria-label={tr("Monter")}
         className={btn("ghost", "sm")}
       >
         ↑
@@ -264,24 +268,24 @@ export function VideoRowActions({
         type="button"
         disabled={pending || last}
         onClick={() => run(() => moveVideoAction(id, 1))}
-        aria-label="Descendre"
+        aria-label={tr("Descendre")}
         className={btn("ghost", "sm")}
       >
         ↓
       </button>
       <button type="button" disabled={pending} onClick={() => setEditing(true)} className={btn("ghost", "sm")}>
-        Modifier
+        <T>Modifier</T>
       </button>
       <button
         type="button"
         disabled={pending}
         onClick={() => {
-          if (window.confirm(`Supprimer la vidéo « ${title} » ? Les membres ne la verront plus.`))
+          if (window.confirm(tr(`Supprimer la vidéo « ${title} » ? Les membres ne la verront plus.`)))
             run(() => deleteVideoAction(id));
         }}
         className={`${btn("ghost", "sm")} text-in-urgent`}
       >
-        Supprimer
+        <T>Supprimer</T>
       </button>
     </div>
   );

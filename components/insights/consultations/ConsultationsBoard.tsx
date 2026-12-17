@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useTr } from "@/components/insights/i18n";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
@@ -72,14 +73,14 @@ function DossierLink({ row: r }: { row: ConsultationRow }) {
   if (r.dossier.status === "draft")
     return (
       <Link href={`${base}/dossier`} className={btn("secondary", "sm")}>
-        Continuer le dossier
+        <T>Continuer le dossier</T>
       </Link>
     );
   return (
     <>
-      <Pill tone={r.dossier.sentAt ? "ok" : "warn"}>{r.dossier.sentAt ? "Compte rendu envoyé" : "Compte rendu à envoyer"}</Pill>
+      <Pill tone={r.dossier.sentAt ? "ok" : "warn"}><T>{r.dossier.sentAt ? "Compte rendu envoyé" : "Compte rendu à envoyer"}</T></Pill>
       <Link href={`${base}/compte-rendu`} className={btn("secondary", "sm")}>
-        Compte rendu
+        <T>Compte rendu</T>
       </Link>
     </>
   );
@@ -106,6 +107,7 @@ export function ConsultationsBoard({
   clients: { id: string; name: string }[];
   professionals: { id: string; name: string }[];
 }) {
+  const tr = useTr();
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -173,7 +175,7 @@ export function ConsultationsBoard({
     <>
       <section className="overflow-hidden rounded-xl border border-in-border bg-in-surface">
         <div className="flex flex-col gap-3 border-b border-in-border p-3 sm:flex-row sm:items-center sm:justify-between">
-          <div role="tablist" aria-label="Filtrer les consultations" className="-mx-1 flex gap-1 overflow-x-auto px-1">
+          <div role="tablist" aria-label={tr("Filtrer les consultations")} className="-mx-1 flex gap-1 overflow-x-auto px-1">
             {TABS.map((t) => (
               <button
                 key={t.key}
@@ -185,7 +187,7 @@ export function ConsultationsBoard({
                   tab === t.key ? "bg-in-accent-soft text-in-accent-text" : "text-in-muted hover:bg-in-subtle hover:text-in-fg"
                 }`}
               >
-                {t.label}
+                <T>{t.label}</T>
                 <span className={`text-xs tabular-nums ${tab === t.key ? "" : "text-in-faint"}`}>{count(t.key)}</span>
               </button>
             ))}
@@ -193,11 +195,11 @@ export function ConsultationsBoard({
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setEditing("new")} className={btn("secondary", "sm")}>
               <IconCalendar className="h-4 w-4" />
-              Planifier une consultation
+              <T>Planifier une consultation</T>
             </button>
             <button type="button" onClick={() => setEditing("start")} className={btn("primary", "sm")}>
               <IconPlus className="h-4 w-4" />
-              Commencer une consultation
+              <T>Commencer une consultation</T>
             </button>
           </div>
         </div>
@@ -227,11 +229,11 @@ export function ConsultationsBoard({
                         r.clientName
                       )}
                       <span className="text-xs font-normal text-in-muted">
-                        {r.dateLabel} à {r.time.replace(":", "h")}
+                        <T>{r.dateLabel} à {r.time.replace(":", "h")}</T>
                       </span>
                     </p>
                     <p className="truncate text-xs text-in-muted">
-                      {r.type} · {r.professionalName}
+                      <T>{r.type} · {r.professionalName}</T>
                       {r.notes && <span className="text-in-faint"> · {r.notes}</span>}
                     </p>
                     {r.paymentStatus !== "none" && r.paymentMethod && (
@@ -240,15 +242,15 @@ export function ConsultationsBoard({
                         {r.paymentReference ? (
                           <>
                             {" "}
-                            · réf. <span className="font-medium text-in-fg select-all">{r.paymentReference}</span>
+                            <T>· réf.</T> <span className="font-medium text-in-fg select-all">{r.paymentReference}</span>
                           </>
                         ) : (
-                          " · référence pas encore envoyée"
+                          <T> · référence pas encore envoyée</T>
                         )}
                         {r.paymentStatus === "insufficient" && r.price !== null && (
                           <span className="text-in-warn">
                             {" "}
-                            · {formatPrice(r.paymentAmountReceived ?? 0)} reçus sur {formatPrice(r.price)}
+                            <T>· {formatPrice(r.paymentAmountReceived ?? 0)} reçus sur {formatPrice(r.price)}</T>
                           </span>
                         )}
                       </p>
@@ -257,24 +259,24 @@ export function ConsultationsBoard({
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
                   {r.paymentStatus !== "none" && r.status !== "cancelled" && (
-                    <Pill tone={PAYMENT[r.paymentStatus].tone}>{PAYMENT[r.paymentStatus].label}</Pill>
+                    <Pill tone={PAYMENT[r.paymentStatus].tone}><T>{PAYMENT[r.paymentStatus].label}</T></Pill>
                   )}
-                  <Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill>
+                  <Pill tone={STATUS[r.status].tone}><T>{STATUS[r.status].label}</T></Pill>
                   {TO_REVIEW.includes(r.paymentStatus) && r.status !== "cancelled" && (
                     <>
                       <button type="button" disabled={busy} onClick={() => review(r, "paid")} className={btn("primary", "sm")}>
                         <IconCheck className="h-4 w-4" />
-                        Paiement reçu
+                        <T>Paiement reçu</T>
                       </button>
                       {r.paymentStatus !== "rejected" && (
                         <button type="button" disabled={busy} onClick={() => review(r, "rejected")} className={btn("ghost", "sm")}>
                           <IconClose className="h-4 w-4" />
-                          Non reçu
+                          <T>Non reçu</T>
                         </button>
                       )}
                       {r.price !== null && (
                         <button type="button" disabled={busy} onClick={() => setInsufficient(r)} className={btn("ghost", "sm")}>
-                          Insuffisant
+                          <T>Insuffisant</T>
                         </button>
                       )}
                     </>
@@ -282,7 +284,7 @@ export function ConsultationsBoard({
                   {(r.paymentStatus === "paid" || r.paymentStatus === "rejected" || r.paymentStatus === "insufficient") && (
                     <button type="button" disabled={busy} onClick={() => review(r, "undo")} className={btn("ghost", "sm")}>
                       <IconUndo className="h-4 w-4" />
-                      {r.paymentStatus === "paid" ? "Annuler le paiement" : "Remettre à vérifier"}
+                      <T>{r.paymentStatus === "paid" ? "Annuler le paiement" : "Remettre à vérifier"}</T>
                     </button>
                   )}
                   {r.status === "scheduled" && (
@@ -294,7 +296,7 @@ export function ConsultationsBoard({
                         className={btn("ghost", "sm")}
                       >
                         <IconCheck className="h-4 w-4" />
-                        Effectuée
+                        <T>Effectuée</T>
                       </button>
                       <button
                         type="button"
@@ -303,7 +305,7 @@ export function ConsultationsBoard({
                         className={btn("ghost", "sm")}
                       >
                         <IconClose className="h-4 w-4" />
-                        Annuler
+                        <T>Annuler</T>
                       </button>
                     </>
                   )}
@@ -315,18 +317,18 @@ export function ConsultationsBoard({
                       className={btn("ghost", "sm")}
                     >
                       <IconUndo className="h-4 w-4" />
-                      Rétablir
+                      <T>Rétablir</T>
                     </button>
                   )}
                   {r.status !== "cancelled" && <DossierLink row={r} />}
                   <button
                     type="button"
                     onClick={() => setEditing(r)}
-                    aria-label={`Modifier la consultation de ${r.clientName}`}
+                    aria-label={tr(`Modifier la consultation de ${r.clientName}`)}
                     className={btn("ghost", "sm")}
                   >
                     <IconEdit className="h-4 w-4" />
-                    <span className="sm:sr-only">Modifier</span>
+                    <span className="sm:sr-only"><T>Modifier</T></span>
                   </button>
                 </div>
               </li>
@@ -396,7 +398,7 @@ function ConsultationDialog({
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Client" htmlFor="c-client" error={e.clientId}>
             <select id="c-client" name="clientId" value={clientId} onChange={(ev) => setClientId(ev.target.value)} className={inputCls}>
-              <option value="">Personne sans fiche client</option>
+              <option value=""><T>Personne sans fiche client</T></option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -461,9 +463,9 @@ function ConsultationDialog({
           {row && (
             <Field label="Statut" htmlFor="c-status">
               <select id="c-status" name="status" defaultValue={row.status} className={inputCls}>
-                <option value="scheduled">Planifiée</option>
-                <option value="completed">Effectuée</option>
-                <option value="cancelled">Annulée</option>
+                <option value="scheduled"><T>Planifiée</T></option>
+                <option value="completed"><T>Effectuée</T></option>
+                <option value="cancelled"><T>Annulée</T></option>
               </select>
             </Field>
           )}
@@ -473,15 +475,15 @@ function ConsultationDialog({
         </Field>
         {state.message && !state.ok && (
           <p role="alert" className="text-[0.8rem] text-in-urgent">
-            {state.message}
+            <T>{state.message}</T>
           </p>
         )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={onClose} disabled={pending} className={btn("secondary")}>
-            Annuler
+            <T>Annuler</T>
           </button>
           <button type="submit" disabled={pending} className={btn("primary")}>
-            {starting
+            <T>{starting
               ? pending
                 ? "Ouverture du formulaire…"
                 : "Commencer"
@@ -489,7 +491,7 @@ function ConsultationDialog({
                 ? "Enregistrement…"
                 : row
                   ? "Enregistrer"
-                  : "Planifier"}
+                  : "Planifier"}</T>
           </button>
         </div>
       </form>
@@ -547,16 +549,16 @@ function InsufficientDialog({ row, onClose }: { row: ConsultationRow | null; onC
         </Field>
         {valid && (
           <p className="text-[0.8rem] text-in-muted">
-            Le client verra « Paiement insuffisant » et devra envoyer les{" "}
-            <span className="font-medium text-in-fg">{formatPrice(price - value)}</span> restants.
+            <T>Le client verra « Paiement insuffisant » et devra envoyer les</T>{" "}
+            <span className="font-medium text-in-fg">{formatPrice(price - value)}</span> <T>restants.</T>
           </p>
         )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={onClose} disabled={pending} className={btn("secondary")}>
-            Annuler
+            <T>Annuler</T>
           </button>
           <button type="submit" disabled={pending} className={btn("primary")}>
-            {pending ? "Enregistrement…" : "Confirmer"}
+            <T>{pending ? "Enregistrement…" : "Confirmer"}</T>
           </button>
         </div>
       </form>
