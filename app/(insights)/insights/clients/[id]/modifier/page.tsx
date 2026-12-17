@@ -58,6 +58,7 @@ async function EditClient({ params }: { params: Promise<{ id: string }> }) {
           totalSessions: pack?.totalSessions ?? MAX_PACK_SESSIONS,
           startDate: pack?.startDate ?? todayISO(),
           expiresAt: pack?.expiresAt ?? "",
+          birthDate: client.birthDate ?? "",
         }}
       />
     </>

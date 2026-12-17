@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ReferralCard } from "@/components/client-space/ReferralCard";
 import { SignFeedback } from "@/components/client-space/SignFeedback";
 import { PackRecap } from "@/components/insights/clients/PackRecap";
 import { UpcomingSessions } from "@/components/client-space/UpcomingSessions";
@@ -9,9 +10,11 @@ import { IconAlert, IconCheck, IconLogout } from "@/components/insights/icons";
 import { ClientPresence } from "@/components/insights/Presence";
 import { Toaster } from "@/components/insights/Toaster";
 import { Avatar, btn, PackPill, PageSkeleton, Panel, Pill, ProgressBar } from "@/components/insights/ui";
+import { clientReferral } from "@/lib/finance/service";
+import { planLabel } from "@/lib/packs";
+import { site } from "@/lib/site";
 import { requireClient } from "@/lib/insights/auth/dal";
 import { formatDate, monthsBetween, todayISO } from "@/lib/insights/domain/dates";
-import { packLabel } from "@/lib/insights/domain/packs";
 import { getClientSpace } from "@/lib/insights/services/queries";
 import { clientSignOut } from "./actions";
 
@@ -49,7 +52,7 @@ export default function ClientSpacePage() {
 
 async function ClientSpace() {
   const me = await requireClient();
-  const data = await getClientSpace(me.id);
+  const [data, referral] = await Promise.all([getClientSpace(me.id), clientReferral(me.id)]);
   if (!data) notFound();
   const { client, coach, pack, progress, expired, sessions, upcoming, cancelled, cancellations, toSign, recaps, memberSince } = data;
   const recapsToSign = recaps.filter((r) => r.status === "client");
@@ -170,7 +173,7 @@ async function ClientSpace() {
               <section className="rounded-xl border border-in-border bg-in-surface">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-in-border px-5 py-3.5">
                   <div className="flex items-center gap-3">
-                    <h2 className="text-sm font-semibold">{packLabel(pack.totalSessions)}</h2>
+                    <h2 className="text-sm font-semibold">{planLabel(pack.plan ?? null, pack.totalSessions)}</h2>
                     <PackPill level={progress.level} />
                     {expired && <Pill tone="urgent">Expiré</Pill>}
                   </div>
@@ -258,6 +261,7 @@ async function ClientSpace() {
           </div>
 
           <aside className="space-y-6">
+            {referral?.enabled && <ReferralCard referral={referral} link={`${site.url}/inscription?code=${referral.code}`} />}
             <Panel title="Séances effectuées">
               {sessions.length === 0 ? (
                 <p className="px-5 py-4 text-sm text-in-muted">Aucune séance pour le moment.</p>

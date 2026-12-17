@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useActionState } from "react";
 import type { FormState } from "@/app/(insights)/insights/actions";
 import { MAX_PACK_SESSIONS, PACK_SIZES, packLabel } from "@/lib/insights/domain/packs";
+import { submitKeeping } from "@/components/submitKeeping";
+import { PackSaleFields } from "../finance/PackSaleFields";
 import { btn, Field, inputCls } from "../ui";
 
 export type ClientFormValues = {
@@ -18,6 +20,7 @@ export type ClientFormValues = {
   totalSessions: number;
   startDate: string;
   expiresAt: string;
+  birthDate: string;
 };
 
 export function ClientForm({
@@ -26,7 +29,7 @@ export function ClientForm({
   coaches,
   completed = 0,
   lockedSize = false,
-  hasPack = true,
+  sale,
   cancelHref,
   submitLabel,
 }: {
@@ -37,7 +40,8 @@ export function ClientForm({
   completed?: number;
   /** The client signed the pack's recap: its size can no longer change. */
   lockedSize?: boolean;
-  hasPack?: boolean;
+  /** New client: the formula and its payment, instead of the size of the current pack. */
+  sale?: { isAdmin: boolean; today: string };
   cancelHref: string;
   submitLabel: string;
 }) {
@@ -50,7 +54,7 @@ export function ClientForm({
     : Array.from(new Set([...PACK_SIZES, defaults.totalSessions])).sort((a, b) => b - a);
 
   return (
-    <form action={formAction} noValidate className="space-y-6">
+    <form action={formAction} onSubmit={submitKeeping(formAction)} noValidate className="space-y-6">
       {state.message && (
         <p role="alert" className="rounded-lg bg-in-urgent-soft px-4 py-3 text-sm text-in-urgent">
           <T>{state.message}</T>
@@ -72,6 +76,9 @@ export function ClientForm({
           <Field label="Adresse e-mail" htmlFor="email" error={e.email}>
             <input id="email" name="email" type="email" defaultValue={defaults.email} placeholder={tr("prenom.nom@exemple.fr")} required className={inputCls} {...invalid("email")} />
           </Field>
+          <Field label="Date de naissance" htmlFor="birthDate" error={e.birthDate} hint="Facultative.">
+            <input id="birthDate" name="birthDate" type="date" defaultValue={defaults.birthDate} className={inputCls} {...invalid("birthDate")} />
+          </Field>
           <Field label="Coach référent" htmlFor="coachId" error={e.coachId}>
             <select id="coachId" name="coachId" defaultValue={defaults.coachId} className={inputCls} {...invalid("coachId")}>
               {coaches.map((c) => (
@@ -92,19 +99,24 @@ export function ClientForm({
 
       <section className="rounded-xl border border-in-border bg-in-surface">
         <div className="border-b border-in-border px-5 py-3.5">
-          <h2 className="text-sm font-semibold"><T>{hasPack ? "Pack de séances" : "Nouveau pack"}</T></h2>
+          <h2 className="text-sm font-semibold"><T>{sale ? "Pack et paiement" : "Pack de séances"}</T></h2>
           {completed > 0 && (
             <p className="mt-0.5 text-xs text-in-muted">
               <T>{completed} séance{completed > 1 ? "s" : ""} déjà effectuée{completed > 1 ? "s" : ""} sur ce pack.</T>
             </p>
           )}
         </div>
+        {sale ? (
+          <div className="p-5">
+            <PackSaleFields first isAdmin={sale.isAdmin} today={sale.today} errors={e} />
+          </div>
+        ) : (
         <div className="grid gap-5 p-5 sm:grid-cols-3">
           <Field
             label="Séances achetées"
             htmlFor="totalSessions"
             error={e.totalSessions}
-            hint={lockedSize ? "Bilan signé par le client : le pack est clôturé." : `Maximum ${MAX_PACK_SESSIONS} séances par pack.`}
+            hint={lockedSize ? "Bilan signé par le client : le pack est clôturé." : `Maximum ${MAX_PACK_SESSIONS} séances par pack. Le montant à payer ne change pas.`}
           >
             <select id="totalSessions" name="totalSessions" defaultValue={defaults.totalSessions} className={inputCls} {...invalid("totalSessions")}>
               {sizes.map((n) => (
@@ -121,6 +133,7 @@ export function ClientForm({
             <input id="expiresAt" name="expiresAt" type="date" defaultValue={defaults.expiresAt} className={inputCls} {...invalid("expiresAt")} />
           </Field>
         </div>
+        )}
       </section>
 
       <section className="rounded-xl border border-in-border bg-in-surface">

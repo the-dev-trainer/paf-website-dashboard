@@ -173,3 +173,15 @@ export const IconDownload = (p: P) => (
     <path d="M10 3.5v9m0 0-3.5-3.5M10 12.5l3.5-3.5M4 16.5h12" />
   </Svg>
 );
+export const IconWallet = (p: P) => (
+  <Svg {...p}>
+    <rect x="2.5" y="5" width="15" height="11" rx="2" />
+    <path d="M2.5 8.5h15M13 12.5h1.5" />
+  </Svg>
+);
+export const IconGift = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 8h14v3H3zM4.5 11v6h11v-6M10 8v9" />
+    <path d="M10 8C8 8 6 7 6 5.25S8.5 3 10 8c1.500-5 4-4.500 4-2.750S12 8 10 8Z" />
+  </Svg>
+);

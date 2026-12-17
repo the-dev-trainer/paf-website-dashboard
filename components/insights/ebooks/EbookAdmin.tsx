@@ -14,6 +14,7 @@ import { REJECT_REASONS, slugify, type EbookRejectReason } from "@/lib/ebooks/mo
 import { formatPrice } from "@/lib/site";
 import { Dialog } from "../Dialog";
 import { IconCheck, IconClose, IconEdit, IconPlus } from "../icons";
+import { putFile } from "../putFile";
 import { useToast } from "../Toaster";
 import { btn, Field, inputCls } from "../ui";
 
@@ -203,20 +204,8 @@ async function upload(kind: "pdf" | "cover", file: File, onProgress: (p: number)
   const contentType = file.type || (kind === "pdf" ? "application/pdf" : "image/jpeg");
   const start = await startEbookUploadAction({ kind, fileName: file.name, contentType });
   if (!start.ok) return start;
-  return new Promise<{ ok: true; path: string } | { ok: false; message: string }>((resolve) => {
-    const req = new XMLHttpRequest();
-    req.open("PUT", start.signedUrl);
-    req.setRequestHeader("content-type", contentType);
-    req.upload.onprogress = (ev) => ev.lengthComputable && onProgress(Math.round((ev.loaded / ev.total) * 100));
-    req.onload = () =>
-      resolve(
-        req.status >= 200 && req.status < 300
-          ? { ok: true, path: start.path }
-          : { ok: false, message: /size|large|exceed/i.test(req.responseText) ? "Fichier trop lourd pour votre formule Supabase." : `Envoi refusé (${req.status}).` },
-      );
-    req.onerror = () => resolve({ ok: false, message: "La connexion a été interrompue. Réessayez." });
-    req.send(file);
-  });
+  const error = await putFile(start.signedUrl, file, contentType, onProgress);
+  return error ? { ok: false as const, message: error } : { ok: true as const, path: start.path };
 }
 
 /** "Ajouter un e-book" or the edit button of one, opening the form. */

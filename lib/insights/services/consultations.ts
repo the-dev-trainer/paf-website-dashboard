@@ -101,7 +101,9 @@ export async function setConsultationStatus(actor: Coach, id: string, status: Co
     const c = await tx.consultations.get(id);
     if (!c) throw new ServiceError("Consultation introuvable.");
     if (c.status === status) return;
-    await tx.consultations.update(id, { status });
+    // Planning or finishing an appointment that was waiting (or refused) accepts it.
+    const accept = status !== "cancelled" && c.approval !== undefined && c.approval !== "confirmed";
+    await tx.consultations.update(id, accept ? { status, approval: "confirmed" } : { status });
     await tx.activity.create({
       type: "consultation_updated",
       clientId: c.clientId,

@@ -11,6 +11,7 @@ import {
   startConsultationAction,
   type FormState,
 } from "@/app/(insights)/insights/actions";
+import { decideAppointmentAction } from "@/app/(insights)/insights/budget/actions";
 import type { ConsultationStatus, PaymentMethod, PaymentStatus } from "@/lib/insights/types";
 import { paymentLabel } from "@/lib/payment";
 import { formatPrice } from "@/lib/site";
@@ -33,6 +34,8 @@ export type ConsultationRow = {
   professionalName: string;
   status: ConsultationStatus;
   notes: string;
+  /** Asked from an online registration: an admin confirms or refuses it. */
+  toApprove: boolean;
   paymentStatus: PaymentStatus;
   paymentMethod: PaymentMethod | null;
   paymentReference: string | null;
@@ -153,6 +156,12 @@ export function ConsultationsBoard({
       else toast({ tone: "error", title: "Action impossible", body: res.message });
     });
 
+  const approve = (r: ConsultationRow, accept: boolean) =>
+    startTransition(async () => {
+      const res = await decideAppointmentAction({ id: r.id, accept });
+      toast(res.ok ? { tone: "success", title: res.message } : { tone: "error", title: "Action impossible", body: res.message });
+    });
+
   const [insufficient, setInsufficient] = useState<ConsultationRow | null>(null);
   const review = (r: ConsultationRow, decision: "paid" | "rejected" | "undo") =>
     startTransition(async () => {
@@ -261,7 +270,19 @@ export function ConsultationsBoard({
                   {r.paymentStatus !== "none" && r.status !== "cancelled" && (
                     <Pill tone={PAYMENT[r.paymentStatus].tone}><T>{PAYMENT[r.paymentStatus].label}</T></Pill>
                   )}
-                  <Pill tone={STATUS[r.status].tone}><T>{STATUS[r.status].label}</T></Pill>
+                  <Pill tone={r.toApprove ? "warn" : STATUS[r.status].tone}><T>{r.toApprove ? "À confirmer" : STATUS[r.status].label}</T></Pill>
+                  {r.toApprove && (
+                    <>
+                      <button type="button" disabled={busy} onClick={() => approve(r, true)} className={btn("primary", "sm")}>
+                        <IconCheck className="h-4 w-4" />
+                        <T>Confirmer</T>
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => approve(r, false)} className={btn("ghost", "sm")}>
+                        <IconClose className="h-4 w-4" />
+                        <T>Refuser</T>
+                      </button>
+                    </>
+                  )}
                   {TO_REVIEW.includes(r.paymentStatus) && r.status !== "cancelled" && (
                     <>
                       <button type="button" disabled={busy} onClick={() => review(r, "paid")} className={btn("primary", "sm")}>
@@ -287,7 +308,7 @@ export function ConsultationsBoard({
                       <T>{r.paymentStatus === "paid" ? "Annuler le paiement" : "Remettre à vérifier"}</T>
                     </button>
                   )}
-                  {r.status === "scheduled" && (
+                  {r.status === "scheduled" && !r.toApprove && (
                     <>
                       <button
                         type="button"
@@ -320,7 +341,7 @@ export function ConsultationsBoard({
                       <T>Rétablir</T>
                     </button>
                   )}
-                  {r.status !== "cancelled" && <DossierLink row={r} />}
+                  {r.status !== "cancelled" && !r.toApprove && <DossierLink row={r} />}
                   <button
                     type="button"
                     onClick={() => setEditing(r)}

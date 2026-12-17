@@ -88,6 +88,27 @@ export const signUpSchema = z.object({
   password: newPassword,
 });
 
+/** Online registration to a pack. The price is never read from the form. */
+export const registrationSchema = z.object({
+  plan: z.enum(["standard", "gold", "premium"], "Choisissez un pack."),
+  firstName: required(60, "Indiquez votre prénom."),
+  lastName: required(60, "Indiquez votre nom."),
+  phone,
+  email: email("Indiquez une adresse e-mail valide."),
+  birthDate: z.iso.date("Indiquez votre date de naissance.").refine((v) => {
+    const year = new Date().getUTCFullYear() - Number(v.slice(0, 4));
+    return year >= 5 && year <= 110;
+  }, "Indiquez une date de naissance valide."),
+  goals: text(600),
+  code: text(20).transform((s) => s.toUpperCase()).refine((v) => !v || /^[A-Z0-9-]{4,20}$/.test(v), "Ce code n’est pas valide."),
+});
+
+/** Date and time of a consultation slot. */
+export const slotSchema = z.object({
+  date: z.iso.date("Choisissez une date et un horaire."),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choisissez une date et un horaire."),
+});
+
 /** Online consultation booking. */
 export const bookingSchema = z.object({
   firstName: required(60, "Indiquez votre prénom."),

@@ -187,6 +187,10 @@ body {
 
 /* PAF Purple (default) */
 .insights {
+  /* Charts: checked for colour blindness on each surface. */
+  --viz-revenue: #6a4ce2;
+  --viz-expenses: #f47230;
+  --viz-net: #00b894;
   --in-bg: #f3f2f6;
   --in-surface: #ffffff;
   --in-subtle: #f7f6fa;
@@ -219,6 +223,9 @@ body {
 }
 
 .insights[data-theme="charcoal"] {
+  --viz-revenue: #9887ef;
+  --viz-expenses: #e76624;
+  --viz-net: #00a888;
   --in-bg: #131316;
   --in-surface: #1b1b1f;
   --in-subtle: #222227;
@@ -249,6 +256,9 @@ body {
 }
 
 .insights[data-theme="midnight"] {
+  --viz-revenue: #9887ef;
+  --viz-expenses: #e76624;
+  --viz-net: #00a888;
   --in-bg: #0c1020;
   --in-surface: #131931;
   --in-subtle: #19203a;
@@ -279,6 +289,9 @@ body {
 }
 
 .insights[data-theme="light"] {
+  --viz-revenue: #6a4ce2;
+  --viz-expenses: #f47230;
+  --viz-net: #00b894;
   --in-bg: #f7f7f8;
   --in-surface: #ffffff;
   --in-subtle: #f9f9fa;

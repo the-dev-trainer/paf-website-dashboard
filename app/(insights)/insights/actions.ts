@@ -9,7 +9,6 @@ import { isISODate, toISODate } from "@/lib/insights/domain/dates";
 import { startChecking } from "@/lib/insights/services/checkings";
 import { openDossier } from "@/lib/insights/services/dossiers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { MAX_PACK_SESSIONS } from "@/lib/insights/domain/packs";
 import { isTime } from "@/lib/insights/domain/bookings";
 import { createClient, renewPack, updateClient } from "@/lib/insights/services/clients";
 import {
@@ -27,7 +26,7 @@ import { createCoach, setCoachActive } from "@/lib/insights/services/coaches";
 import { signRecapAsCoach } from "@/lib/insights/services/recaps";
 import type { Coach } from "@/lib/insights/types";
 import { createClientAccount, setClientPassword, setPortalActive } from "@/lib/insights/services/client-access";
-import { parseClientForm, parseConsultationForm, type FieldErrors } from "@/lib/insights/services/validation";
+import { parseClientForm, parseConsultationForm, parsePackSale, type FieldErrors } from "@/lib/insights/services/validation";
 import type { ConsultationStatus } from "@/lib/insights/types";
 import { z } from "zod";
 import { INVALID, isValid, parsed, zAmount, zId } from "@/lib/validation";
@@ -81,10 +80,11 @@ async function onClient(actor: Coach, clientId: string): Promise<string | null> 
 export async function createClientAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const coach = await requireCoach();
   const { data, errors } = parseClientForm(fd, await coachIds(coach));
-  if (!data) return { errors, message: "Vérifiez les champs signalés." };
+  const sale = parsePackSale(fd);
+  if (!data || !sale.data) return { errors: { ...errors, ...sale.errors }, message: "Vérifiez les champs signalés." };
   let id: string;
   try {
-    id = (await createClient(coach, data)).id;
+    id = await createClient(coach, data, sale.data);
   } catch (e) {
     return { message: toMessage(e) };
   }
@@ -111,17 +111,10 @@ export async function renewPackAction(clientId: string, _prev: FormState, fd: Fo
   const coach = await requireCoach();
   const denied = await onClient(coach, clientId);
   if (denied) return { message: denied };
-  const totalSessions = Number(fd.get("totalSessions"));
-  const startDate = String(fd.get("startDate") ?? "");
-  const expiresAt = String(fd.get("expiresAt") ?? "") || null;
-  const errors: FieldErrors = {};
-  if (!Number.isInteger(totalSessions) || totalSessions < 1 || totalSessions > MAX_PACK_SESSIONS)
-    errors.totalSessions = `Entre 1 et ${MAX_PACK_SESSIONS} séances.`;
-  if (!isISODate(startDate)) errors.startDate = "Date de début requise.";
-  if (expiresAt && (!isISODate(expiresAt) || expiresAt <= startDate)) errors.expiresAt = "Date invalide.";
-  if (Object.keys(errors).length) return { errors };
+  const { data, errors } = parsePackSale(fd);
+  if (!data) return { errors };
   try {
-    await renewPack(coach, { clientId, totalSessions, startDate, expiresAt });
+    await renewPack(coach, clientId, data);
   } catch (e) {
     return { message: toMessage(e) };
   }

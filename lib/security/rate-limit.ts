@@ -24,6 +24,7 @@ export const LIMITS = {
   login: { max: 10, windowSec: 15 * 60 },
   loginEmail: { max: 10, windowSec: 15 * 60 },
   booking: { max: 5, windowSec: 60 * 60 },
+  registration: { max: 5, windowSec: 60 * 60 },
   signup: { max: 5, windowSec: 60 * 60 },
   paymentRef: { max: 10, windowSec: 60 * 60 },
   newsletter: { max: 5, windowSec: 60 * 60 },

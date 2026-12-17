@@ -145,6 +145,14 @@ export function Navbar() {
                     onClose={() => setOpenMenu(null)}
                   />
                 )}
+                {item.href === routes.contact && (
+                  <Link
+                    href={routes.register}
+                    className="ml-2 inline-flex h-10 items-center rounded-full bg-white px-4 text-sm font-semibold whitespace-nowrap text-ink transition-colors duration-300 hover:bg-purple"
+                  >
+                    S’inscrire
+                  </Link>
+                )}
                 <Link
                   href={item.href}
                   className={
@@ -412,6 +420,13 @@ function MobileMenu({ open, compact, onNavigate }: { open: boolean; compact: boo
         })}
       </ul>
       <div className="px-5 pb-16 sm:px-8">
+        <Link
+          href={routes.register}
+          onClick={onNavigate}
+          className="mb-8 flex items-center justify-center rounded-full bg-purple py-3.5 text-base font-semibold text-ink transition-colors hover:bg-white"
+        >
+          S’inscrire
+        </Link>
         <p className="mb-3 text-sm font-medium text-white/50">Se connecter</p>
         <div className="grid grid-cols-2 gap-3">
           {LOGIN_LINKS.map((l) => (

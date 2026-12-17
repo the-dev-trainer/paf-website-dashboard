@@ -33,7 +33,7 @@ async function NewClientForm() {
     <ClientForm
       action={createClientAction}
       coaches={coaches.map((c) => ({ id: c.id, name: c.name }))}
-      hasPack={false}
+      sale={{ isAdmin: coach.isAdmin, today: todayISO() }}
       cancelHref="/insights/clients"
       submitLabel="Créer le client"
       defaults={{
@@ -47,6 +47,7 @@ async function NewClientForm() {
         totalSessions: MAX_PACK_SESSIONS,
         startDate: todayISO(),
         expiresAt: "",
+        birthDate: "",
       }}
     />
   );

@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { repo } from "../data";
 import type { PaymentMethod, PaymentStatus } from "../types";
+import { assertReferenceFree } from "@/lib/finance/reference";
 import { paymentLabel } from "@/lib/payment";
 import { formatDate } from "../domain/dates";
 import { ServiceError } from "./errors";
@@ -142,6 +143,7 @@ export async function declarePayment(token: string, method: PaymentMethod, refer
     if (!c) throw new ServiceError("Réservation introuvable.");
     if (c.status === "cancelled") throw new ServiceError("Cette réservation a été annulée. Contactez-nous sur WhatsApp.");
     if (c.paymentStatus === "paid") return;
+    await assertReferenceFree(method, reference, c.id);
     await tx.consultations.update(c.id, { paymentStatus: "submitted", paymentMethod: method, paymentReference: reference });
     // After "insuffisant" the new reference is for the rest; after "non reçu", a new try.
     const context =

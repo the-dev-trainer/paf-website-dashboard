@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getAuthUser } from "@/lib/insights/auth/dal";
+import { assertReferenceFree } from "@/lib/finance/reference";
 import { ServiceError } from "@/lib/insights/services/errors";
 import type { Coach, PaymentMethod } from "@/lib/insights/types";
 import { pafInbox, sendMailQuietly } from "@/lib/mail";
@@ -289,6 +290,7 @@ export async function submitPayment(m: ProgrammeMember, slug: string, method: Pa
       `Vous pourrez payer le mois suivant à partir du ${formatLongDate(renewFrom(access.accessUntil))}.`,
     );
 
+  await assertReferenceFree(method, reference, null);
   const res = await db().from("programme_payments").insert({
     enrollment_id: e.id,
     month: access.nextMonth,

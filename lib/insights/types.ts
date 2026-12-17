@@ -7,6 +7,8 @@
  * full ISO timestamps for moments in time.
  */
 
+import type { Plan } from "@/lib/packs";
+
 export type ID = string;
 
 export type Coach = {
@@ -44,6 +46,10 @@ export type Client = {
   userId: ID | null;
   /** The client can sign in only while this is true. */
   portalActive: boolean;
+  /** Absent until the packs_budget_referrals migration is run. */
+  birthDate?: string | null;
+  /** Unique code the client gives to people they bring, e.g. "PAF-7KQ2M". Set by the database. */
+  referralCode?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -58,6 +64,8 @@ export type ClientPack = {
   startDate: string;
   expiresAt: string | null;
   status: PackStatus;
+  /** Standard, Gold or Premium; null for a custom number of sessions. */
+  plan?: Plan | null;
   /** End-of-pack recap: signed by the client first, then by their coach. */
   recapClientSignedAt: string | null;
   recapCoachId: ID | null;
@@ -144,6 +152,8 @@ export type Consultation = {
   paymentAmountReceived?: number | null;
   /** Secret of the client's booking link (online bookings only). */
   accessToken: string | null;
+  /** Appointments asked from an online registration wait for an admin. */
+  approval?: "pending" | "confirmed" | "rejected";
   createdAt: string;
   updatedAt: string;
 };

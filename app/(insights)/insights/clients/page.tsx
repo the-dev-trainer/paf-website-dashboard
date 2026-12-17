@@ -5,10 +5,12 @@ import { Suspense } from "react";
 import { ClientFilters } from "@/components/insights/clients/ClientFilters";
 import { IconClients, IconPlus } from "@/components/insights/icons";
 import { Avatar, ButtonLink, EmptyState, PackPill, PageHeader, PageSkeleton, Pill, ProgressBar } from "@/components/insights/ui";
+import { codeSummaries, type CodeSummary } from "@/lib/finance/service";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { formatDate } from "@/lib/insights/domain/dates";
-import { packLabel } from "@/lib/insights/domain/packs";
 import { fullName, listClientSummaries, matchesFilter, type ClientFilter } from "@/lib/insights/services/queries";
+import { planLabel } from "@/lib/packs";
+import { formatPrice } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Clients" };
 
@@ -42,7 +44,10 @@ async function ClientsTable({ searchParams }: { searchParams: PageProps<"/insigh
 
   // Admins see their own clients by default and can switch to every coach's clients.
   const all = coach.isAdmin && sp.vue === "tous";
-  const matching = await listClientSummaries({ q, viewer: coach, mine: !all });
+  const [matching, codes] = await Promise.all([
+    listClientSummaries({ q, viewer: coach, mine: !all }),
+    coach.isAdmin ? codeSummaries() : new Map<string, CodeSummary>(),
+  ]);
   const rows = matching.filter((s) => matchesFilter(s, FILTERS[statut]));
   const counts = Object.fromEntries(
     Object.entries(FILTERS).map(([k, f]) => [k, matching.filter((s) => matchesFilter(s, f)).length]),
@@ -126,10 +131,16 @@ async function ClientsTable({ searchParams }: { searchParams: PageProps<"/insigh
                       <span className="min-w-0">
                         <span className="block font-medium">{fullName(client)}</span>
                         <span className="block text-xs text-in-muted"><T>{coach?.name ?? "Sans coach"}</T></span>
+                        {codes.has(client.id) && (
+                          <span className="block text-xs text-in-muted">
+                            <span className="font-mono text-in-accent-text">{codes.get(client.id)!.code}</span>
+                            {codes.get(client.id)!.discount > 0 && <T> · remise {formatPrice(codes.get(client.id)!.discount)}</T>}
+                          </span>
+                        )}
                       </span>
                     </Link>
                   </td>
-                  <td className="px-3 py-3 text-in-muted"><T>{pack ? packLabel(pack.totalSessions) : "Aucun pack"}</T></td>
+                  <td className="px-3 py-3 text-in-muted"><T>{pack ? planLabel(pack.plan ?? null, pack.totalSessions) : "Aucun pack"}</T></td>
                   <td className="px-3 py-3">
                     {progress ? (
                       <span className="flex items-center gap-3">

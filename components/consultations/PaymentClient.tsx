@@ -12,14 +12,17 @@ export function PaymentForm({
   price,
   initialMethod,
   initialReference,
+  action: send = declarePaymentAction,
 }: {
   token: string;
   price: string;
   initialMethod: PaymentMethod | null;
   initialReference?: string | null;
+  /** Server action receiving the reference; a consultation booking by default. */
+  action?: (token: string, prev: PaymentState, fd: FormData) => Promise<PaymentState>;
 }) {
   const [method, setMethod] = useState<PaymentMethod>(initialMethod ?? "wave");
-  const [state, action, pending] = useActionState<PaymentState, FormData>(declarePaymentAction.bind(null, token), {
+  const [state, action, pending] = useActionState<PaymentState, FormData>(send.bind(null, token), {
     status: "idle",
   });
   const [reference, setReference] = useState(initialReference ?? "");

@@ -34,8 +34,12 @@ const DATE = new RegExp(
   "giu",
 );
 
-/** "jeudi 17 décembre 2026", "17 déc. 2026" or "17 déc." in the other language. */
+const MONTH_YEAR = new RegExp(`^(${MONTHS_FR_SHORT.map(escape).join("|")}) (\\d{4})$`, "i");
+
+/** "jeudi 17 décembre 2026", "17 déc. 2026", "17 déc." or, alone, "déc. 2026" in the other language. */
 function localizeDates(text: string, locale: "en" | "es"): string {
+  const alone = MONTH_YEAR.exec(text.trim());
+  if (alone) return `${NAMES[locale].months[MONTHS_FR_SHORT.indexOf(alone[1].toLowerCase())].slice(0, 3)} ${alone[2]}`;
   return text.replace(DATE, (_, day: string | undefined, d: string, month: string, year: string | undefined) => {
     const m = month.toLowerCase();
     const long = !!day || (MONTHS_FR.includes(m) && !MONTHS_FR_SHORT.includes(m));

@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { assertReferenceFree } from "@/lib/finance/reference";
 import { ServiceError } from "@/lib/insights/services/errors";
 import type { Coach } from "@/lib/insights/types";
 import { pafInbox, sendMailQuietly } from "@/lib/mail";
@@ -208,6 +209,7 @@ export async function submitEbookPurchase(m: ProgrammeMember, slug: string, refe
   if (state.approved) throw new ServiceError("Vous avez déjà acheté cet e-book : il est disponible au téléchargement.");
   if (state.pending) throw new ServiceError("Votre paiement est déjà en cours de vérification.");
 
+  await assertReferenceFree(EBOOK_PAYMENT_METHOD, reference, null);
   const res = await db().from("ebook_purchases").insert({
     ebook_id: b.id,
     member_id: m.id,

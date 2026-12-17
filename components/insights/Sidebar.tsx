@@ -11,12 +11,15 @@ import {
   IconClients,
   IconClose,
   IconCollapse,
+  IconEdit,
   IconExternal,
+  IconGift,
   IconOverview,
   IconBell,
   IconBook,
   IconSettings,
   IconVideo,
+  IconWallet,
 } from "./icons";
 
 /** `admin`: only shown to admins (the pages check it too). */
@@ -24,11 +27,14 @@ const NAV = [
   { href: "/insights", label: "Vue d’ensemble", icon: IconOverview, exact: true },
   { href: "/insights/clients", label: "Clients", icon: IconClients },
   { href: "/insights/consultations", label: "Consultations", icon: IconCalendar, admin: true },
+  { href: "/insights/inscriptions", label: "Inscriptions", icon: IconEdit, admin: true, badge: "registrations" },
+  { href: "/insights/budget", label: "Budget", icon: IconWallet, admin: true },
+  { href: "/insights/parrainage", label: "Parrainage", icon: IconGift, admin: true },
   { href: "/insights/programmes", label: "Programmes en ligne", icon: IconVideo, admin: true },
   { href: "/insights/ebooks", label: "Validation des E-books", icon: IconBook, admin: true },
   { href: "/insights/coachs", label: "Coachs", icon: IconClients, admin: true },
   { href: "/insights/connexions", label: "Connexions", icon: IconActivity, admin: true },
-  { href: "/insights/notifications", label: "Notifications", icon: IconBell, badge: true },
+  { href: "/insights/notifications", label: "Notifications", icon: IconBell, badge: "unread" },
   { href: "/insights/parametres", label: "Paramètres", icon: IconSettings },
 ];
 
@@ -48,11 +54,14 @@ const label = "truncate group-data-[collapsed=true]/insights:lg:hidden";
 
 export function Sidebar({
   unread,
+  registrations,
   isAdmin,
   mobileOpen,
   onMobileClose,
 }: {
   unread: number;
+  /** Online registrations waiting for an admin. */
+  registrations: number;
   isAdmin: boolean;
   mobileOpen: boolean;
   onMobileClose: () => void;
@@ -119,6 +128,7 @@ export function Sidebar({
             {NAV.filter((item) => isAdmin || !item.admin).map((item) => {
               const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
               const Icon = item.icon;
+              const waiting = item.badge === "unread" ? unread : item.badge === "registrations" ? registrations : 0;
               return (
                 <li key={item.href}>
                   <Link
@@ -133,12 +143,12 @@ export function Sidebar({
                   >
                     <Icon />
                     <span className={`flex-1 ${label}`}><T>{item.label}</T></span>
-                    {item.badge && unread > 0 && (
+                    {waiting > 0 && (
                       <span
                         className="flex h-5 min-w-5 items-center justify-center rounded-full bg-in-side-fg px-1.5 text-[0.68rem] font-semibold text-in-side tabular-nums group-data-[collapsed=true]/insights:lg:absolute group-data-[collapsed=true]/insights:lg:top-1 group-data-[collapsed=true]/insights:lg:right-1.5 group-data-[collapsed=true]/insights:lg:h-4 group-data-[collapsed=true]/insights:lg:min-w-4 group-data-[collapsed=true]/insights:lg:px-1 group-data-[collapsed=true]/insights:lg:text-[0.6rem]"
-                        aria-label={tr(`${unread} non lues`)}
+                        aria-label={tr(item.badge === "unread" ? `${waiting} non lues` : `${waiting} à traiter`)}
                       >
-                        {unread}
+                        {waiting}
                       </span>
                     )}
                   </Link>

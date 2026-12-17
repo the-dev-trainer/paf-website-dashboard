@@ -22,6 +22,7 @@ export function AppShell({
   dateLabel,
   notifications,
   unread,
+  registrations,
   isAdmin,
   prefs,
   messages,
@@ -34,6 +35,7 @@ export function AppShell({
   dateLabel: string;
   notifications: TopbarNotification[];
   unread: number;
+  registrations: number;
   /** Saved theme and sidebar state, read from cookies on the server. */
   prefs: InsightsPrefs;
   /** The interface in the chosen language (null: French). */
@@ -80,6 +82,7 @@ export function AppShell({
           <Toaster>
             <Sidebar
               unread={unread}
+              registrations={registrations}
               isAdmin={isAdmin}
               mobileOpen={mobileOpen}
               onMobileClose={closeMobile}

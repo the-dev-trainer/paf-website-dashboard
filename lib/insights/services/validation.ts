@@ -1,5 +1,8 @@
 import { CHECKING_TYPE } from "../dossier/checking";
-import { isISODate } from "../domain/dates";
+import { isMethod } from "@/lib/finance/model";
+import type { PackSale } from "@/lib/finance/service";
+import { isPlan, PLAN_SESSIONS } from "@/lib/packs";
+import { isISODate, todayISO } from "../domain/dates";
 import { MAX_PACK_SESSIONS } from "../domain/packs";
 
 export type FieldErrors = Record<string, string>;
@@ -21,6 +24,7 @@ export type ClientInput = {
   totalSessions: number;
   startDate: string;
   expiresAt: string | null;
+  birthDate: string | null;
 };
 
 export function parseClientForm(fd: FormData, coachIds: string[]): { data?: ClientInput; errors: FieldErrors } {
@@ -36,6 +40,7 @@ export function parseClientForm(fd: FormData, coachIds: string[]): { data?: Clie
     totalSessions: Number(str(fd, "totalSessions")),
     startDate: str(fd, "startDate"),
     expiresAt: str(fd, "expiresAt") || null,
+    birthDate: str(fd, "birthDate") || null,
   };
 
   if (data.firstName.length < 2) errors.firstName = "Prénom requis.";
@@ -51,8 +56,43 @@ export function parseClientForm(fd: FormData, coachIds: string[]): { data?: Clie
   if (data.expiresAt && !isISODate(data.expiresAt)) errors.expiresAt = "Date invalide.";
   if (data.expiresAt && isISODate(data.startDate) && data.expiresAt <= data.startDate)
     errors.expiresAt = "Doit être postérieure à la date de début.";
+  if (data.birthDate && (!isISODate(data.birthDate) || data.birthDate < "1900-01-01" || data.birthDate >= todayISO())) errors.birthDate = "Date invalide.";
   if (data.notes.length > 2000) errors.notes = "2000 caractères maximum.";
 
+  return Object.keys(errors).length ? { errors } : { data, errors };
+}
+
+/** Formula, dates and payment of a new pack (first pack or renewal): see PackSaleFields. */
+export function parsePackSale(fd: FormData): { data?: PackSale; errors: FieldErrors } {
+  const errors: FieldErrors = {};
+  const plan = str(fd, "plan");
+  const price = str(fd, "price");
+  const method = str(fd, "method");
+  const data: PackSale = {
+    plan: isPlan(plan) ? plan : null,
+    sessions: isPlan(plan) ? PLAN_SESSIONS : Number(str(fd, "totalSessions")),
+    startDate: str(fd, "startDate"),
+    expiresAt: str(fd, "expiresAt") || null,
+    price: price ? Number(price) : null,
+    paid: fd.get("paid") === "on",
+    method: isMethod(method) ? method : null,
+    reference: str(fd, "reference"),
+    paidOn: str(fd, "paidOn"),
+    code: str(fd, "code").toUpperCase(),
+  };
+  if (plan && !isPlan(plan)) errors.plan = "Choisissez une formule.";
+  if (!Number.isInteger(data.sessions) || data.sessions < 1 || data.sessions > MAX_PACK_SESSIONS)
+    errors.totalSessions = `Entre 1 et ${MAX_PACK_SESSIONS} séances.`;
+  if (!isISODate(data.startDate)) errors.startDate = "Date de début requise.";
+  if (data.expiresAt && (!isISODate(data.expiresAt) || data.expiresAt <= data.startDate)) errors.expiresAt = "Doit être postérieure à la date de début.";
+  if (data.price !== null && (!Number.isInteger(data.price) || data.price < 1 || data.price > 10_000_000)) errors.price = "Montant invalide.";
+  if (data.code && !/^[A-Z0-9-]{4,20}$/.test(data.code)) errors.code = "Ce code n’est pas valide.";
+  if (data.paid) {
+    if (!data.method) errors.method = "Choisissez un moyen de paiement.";
+    if (!isISODate(data.paidOn)) errors.paidOn = "Date requise.";
+    if (data.reference.length > 60) errors.reference = "60 caractères maximum.";
+    if ((data.method === "wave" || data.method === "orange_money") && data.reference.length < 4) errors.reference = "Indiquez la référence de la transaction.";
+  }
   return Object.keys(errors).length ? { errors } : { data, errors };
 }
 

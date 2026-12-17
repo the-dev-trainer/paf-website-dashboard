@@ -51,6 +51,8 @@ export const routes = {
   clientLogin: "/espace-client/connexion",
   /** Login of online programme members (videos and monthly access). */
   memberLogin: "/mon-programme/connexion",
+  /** Online registration to a training pack (Standard, Gold, Premium). */
+  register: "/inscription",
   consultation: (slug: string) => `/consultations/${slug}`,
   programme: (slug: string) => `/cours-en-ligne/${slug}`,
   /** E-books: PDF books bought once (separate from the online programmes). */

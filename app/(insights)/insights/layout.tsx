@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/insights/AppShell";
 import type { TopbarNotification } from "@/components/insights/Topbar";
 import { PageSkeleton, Skeleton } from "@/components/insights/ui";
+import { registrationsToHandle } from "@/lib/finance/service";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { formatDateLong, formatRelative } from "@/lib/insights/domain/dates";
 import { notificationMessage } from "@/lib/insights/services/notifications";
@@ -26,7 +27,11 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const coach = await requireCoach();
   const jar = await cookies();
   const prefs = readPrefs((name) => jar.get(name)?.value);
-  const [all, presence] = await Promise.all([listNotifications(coach), presenceFor(coach)]);
+  const [all, presence, registrations] = await Promise.all([
+    listNotifications(coach),
+    presenceFor(coach),
+    coach.isAdmin ? registrationsToHandle() : 0,
+  ]);
   const unread = all.filter((n) => !n.readAt).length;
   const latest: TopbarNotification[] = [...all.filter((n) => !n.readAt), ...all.filter((n) => n.readAt)]
     .slice(0, 6)
@@ -51,6 +56,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       dateLabel={formatDateLong(new Date())}
       notifications={latest}
       unread={unread}
+      registrations={registrations}
       isAdmin={coach.isAdmin}
       prefs={prefs}
       messages={messagesFor(prefs.locale)}

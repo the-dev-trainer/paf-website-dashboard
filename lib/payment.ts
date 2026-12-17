@@ -16,7 +16,7 @@ export const PAYMENT_METHODS: { id: PaymentMethod; label: string; steps: string[
     steps: [
       "Ouvrez l’application Wave.",
       `Choisissez « Envoyer » et saisissez le ${PAYMENT_NUMBER.local}.`,
-      "Envoyez le montant exact de la consultation.",
+      "Envoyez le montant exact indiqué.",
       "Copiez l’identifiant de la transaction affiché dans votre historique.",
     ],
   },
@@ -26,7 +26,7 @@ export const PAYMENT_METHODS: { id: PaymentMethod; label: string; steps: string[
     steps: [
       "Ouvrez Orange Money (application Max it ou #144#).",
       `Choisissez « Transfert d’argent » vers le ${PAYMENT_NUMBER.local}.`,
-      "Envoyez le montant exact de la consultation.",
+      "Envoyez le montant exact indiqué.",
       "Notez la référence de la transaction reçue par SMS.",
     ],
   },

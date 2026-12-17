@@ -50,6 +50,7 @@ async function Board() {
         professionalName: c.professional?.name ?? "Non assigné",
         status: c.status,
         notes: c.notes,
+        toApprove: c.approval === "pending" && c.status === "scheduled",
         paymentStatus: c.paymentStatus ?? "none",
         paymentMethod: c.paymentMethod ?? null,
         paymentReference: c.paymentReference ?? null,

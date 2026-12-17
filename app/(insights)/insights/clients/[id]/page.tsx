@@ -16,12 +16,15 @@ import { FlashToast } from "@/components/insights/FlashToast";
 import { IconAlert, IconCheck, IconEdit, IconMail, IconPhone } from "@/components/insights/icons";
 import { Avatar, ButtonLink, PackPill, PageHeader, PageSkeleton, Panel, Pill, ProgressBar } from "@/components/insights/ui";
 import { PackRecap } from "@/components/insights/clients/PackRecap";
+import { TRANSACTION_STATUS } from "@/lib/finance/model";
+import { clientPayments, codeSummaries } from "@/lib/finance/service";
+import { planLabel } from "@/lib/packs";
+import { formatPrice } from "@/lib/site";
 import { canSeeClient, canSeeConsultations, canSeeFeedback } from "@/lib/insights/auth/access";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { checkingOverview } from "@/lib/insights/services/checkings";
 import { canSignAsCoach } from "@/lib/insights/services/recaps";
 import { formatDate, formatRelative, todayISO } from "@/lib/insights/domain/dates";
-import { packLabel } from "@/lib/insights/domain/packs";
 import { fullName, getClientDetail, visibleActivity } from "@/lib/insights/services/queries";
 
 export const metadata: Metadata = { title: "Fiche client" };
@@ -64,6 +67,10 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
   } = detail;
   // Consultations, checkings included, are for admins only.
   const checkings = canSeeConsultations(viewer) ? await checkingOverview(client.id, memberSince) : null;
+  // Amounts and referral codes too.
+  const [payments, code] = viewer.isAdmin
+    ? await Promise.all([clientPayments(viewer, client.id), codeSummaries().then((c) => c.get(client.id))])
+    : [[], undefined];
   const activity = visibleActivity(viewer, allActivity);
   const coachName = (coachId: string | null) =>
     coaches.find((c) => c.id === (coachId ?? client.coachId))?.name ?? "coach";
@@ -86,6 +93,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
           <span className="flex flex-wrap items-center gap-2">
             {client.status === "active" ? <Pill tone="ok"><T>Client actif</T></Pill> : <Pill tone="neutral"><T>Client inactif</T></Pill>}
             <span><T>Suivi par {coach?.name ?? "aucun coach"}</T></span>
+            {code && <span className="font-mono text-in-accent-text select-all">{code.code}</span>}
           </span>
         }
         actions={
@@ -108,7 +116,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
             <section className="rounded-xl border border-in-border bg-in-surface">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-in-border px-5 py-3.5">
                 <div className="flex items-center gap-3">
-                  <h2 className="text-sm font-semibold"><T>{packLabel(pack.totalSessions)}</T></h2>
+                  <h2 className="text-sm font-semibold"><T>{planLabel(pack.plan ?? null, pack.totalSessions)}</T></h2>
                   <PackPill level={progress.level} />
                   {expired && <Pill tone="urgent"><T>Expiré</T></Pill>}
                 </div>
@@ -162,7 +170,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
                         </p>
                       </div>
                     </div>
-                    <RenewPack action={renew} today={today} />
+                    <RenewPack action={renew} today={today} isAdmin={viewer.isAdmin} discount={code?.discount} />
                   </div>
                 ) : (
                   <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -191,7 +199,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
             <Panel title="Pack de séances">
               <div className="flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-in-muted"><T>Ce client n’a pas de pack en cours.</T></p>
-                <RenewPack action={renew} today={today} />
+                <RenewPack action={renew} today={today} isAdmin={viewer.isAdmin} discount={code?.discount} />
               </div>
             </Panel>
           )}
@@ -263,7 +271,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
                 {archivedPacks.map(({ pack: p, progress: pr }) => (
                   <li key={p.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
                     <span>
-                      <span className="font-medium"><T>{packLabel(p.totalSessions)}</T></span>
+                      <span className="font-medium"><T>{planLabel(p.plan ?? null, p.totalSessions)}</T></span>
                       <span className="ml-2 text-xs text-in-muted"><T>depuis le {formatDate(p.startDate)}</T></span>
                     </span>
                     <span className="text-xs text-in-muted tabular-nums">
@@ -306,6 +314,47 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
                   ))}
                 </ul>
               )}
+            </Panel>
+          )}
+
+          {payments.length > 0 && (
+            <Panel
+              title="Paiements"
+              action={
+                <Link href="/insights/budget" className="text-xs font-medium text-in-accent-text hover:underline">
+                  <T>Budget</T>
+                </Link>
+              }
+            >
+              <ul className="divide-y divide-in-border">
+                {payments.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                    <span className="min-w-0">
+                      <span className="block font-medium tabular-nums">{formatPrice(p.amount)}</span>
+                      <span className="block text-xs text-in-muted"><T>{p.label} · {formatDate(p.date)}</T></span>
+                    </span>
+                    <Pill tone={TRANSACTION_STATUS[p.status].tone}><T>{TRANSACTION_STATUS[p.status].label}</T></Pill>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+
+          {code && (
+            <Panel title="Parrainage">
+              <dl className="divide-y divide-in-border text-sm">
+                {[
+                  ["Code", <span key="code" className="font-mono select-all">{code.code}</span>],
+                  ["Personnes amenées", code.successful],
+                  ["Places restantes", code.slotsLeft],
+                  ["Remise par pack", formatPrice(code.discount)],
+                ].map(([label, value]) => (
+                  <div key={label as string} className="flex justify-between gap-3 px-5 py-3">
+                    <dt className="text-in-muted"><T>{label}</T></dt>
+                    <dd className="font-medium tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
             </Panel>
           )}
 
@@ -371,6 +420,12 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
                 <dt className="text-in-muted"><T>Coach référent</T></dt>
                 <dd className="font-medium"><T>{coach?.name ?? "Aucun"}</T></dd>
               </div>
+              {client.birthDate && (
+                <div className="flex justify-between gap-3 px-5 py-3">
+                  <dt className="text-in-muted"><T>Date de naissance</T></dt>
+                  <dd><T>{formatDate(client.birthDate)}</T></dd>
+                </div>
+              )}
               <div className="flex justify-between gap-3 px-5 py-3">
                 <dt className="text-in-muted"><T>Client depuis</T></dt>
                 <dd><T>{formatDate(memberSince)}</T></dd>
@@ -416,7 +471,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
 
           {pack && progress && progress.remaining > 0 && (
             <div className="flex justify-end">
-              <RenewPack action={renew} today={today} variant="secondary" />
+              <RenewPack action={renew} today={today} isAdmin={viewer.isAdmin} discount={code?.discount} variant="secondary" />
             </div>
           )}
         </aside>
