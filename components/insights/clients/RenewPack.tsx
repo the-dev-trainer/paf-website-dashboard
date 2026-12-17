@@ -7,6 +7,7 @@ import { Dialog } from "../Dialog";
 import { IconPlus } from "../icons";
 import { submitKeeping } from "@/components/submitKeeping";
 import { PackSaleFields } from "../finance/PackSaleFields";
+import type { PackPlan } from "@/lib/packs";
 import { btn } from "../ui";
 import { useToast } from "../Toaster";
 
@@ -15,6 +16,7 @@ export function RenewPack({
   today,
   isAdmin,
   discount = 0,
+  plan,
   variant = "primary",
 }: {
   action: (prev: FormState, fd: FormData) => Promise<FormState>;
@@ -22,6 +24,8 @@ export function RenewPack({
   isAdmin: boolean;
   /** Referral discount of this client (admins only). */
   discount?: number;
+  /** Current pack of the client: proposed again. */
+  plan?: PackPlan | null;
   variant?: "primary" | "secondary";
 }) {
   const toast = useToast();
@@ -50,7 +54,7 @@ export function RenewPack({
         description="Le pack actuel est archivé avec son historique, puis un nouveau pack démarre."
       >
         <form action={formAction} onSubmit={submitKeeping(formAction)} noValidate className="space-y-5">
-          <PackSaleFields first={false} isAdmin={isAdmin} today={today} errors={e} discount={discount} />
+          <PackSaleFields key={plan} initialPlan={plan ?? undefined} first={false} isAdmin={isAdmin} today={today} errors={e} discount={discount} />
           {state.message && !state.ok && (
             <p role="alert" className="text-[0.8rem] text-in-urgent">
               <T>{state.message}</T>

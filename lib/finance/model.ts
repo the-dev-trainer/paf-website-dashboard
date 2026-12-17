@@ -5,7 +5,7 @@
  * Revenue is verified money only (an admin marked the payment as received).
  * Net profit = verified revenue - recorded expenses.
  */
-import type { Plan } from "@/lib/packs";
+import type { PackPlan } from "@/lib/packs";
 
 export const METHODS = [
   { id: "wave", label: "Wave" },
@@ -24,6 +24,7 @@ export const SOURCES = [
   { id: "new_standard", label: "Nouveaux packs Standard" },
   { id: "new_gold", label: "Nouveaux packs Gold" },
   { id: "new_premium", label: "Nouveaux packs Premium" },
+  { id: "new_weekly", label: "Nouveaux packs hebdomadaires" },
   { id: "new_custom", label: "Nouveaux packs à la carte" },
   { id: "renewal", label: "Renouvellements" },
   { id: "online", label: "Programmes en ligne" },
@@ -54,7 +55,7 @@ export type Transaction = {
   client: string;
   clientId: string | null;
   source: Source;
-  plan: Plan | null;
+  plan: PackPlan | null;
   label: string;
   listPrice: number;
   discount: number;
@@ -220,6 +221,7 @@ export function byPlan(transactions: Transaction[], p: Period): Share[] {
     { id: "standard", label: "Pack Standard", has: (t) => t.plan === "standard" },
     { id: "gold", label: "Pack Gold", has: (t) => t.plan === "gold" },
     { id: "premium", label: "Pack Premium", has: (t) => t.plan === "premium" },
+    { id: "weekly", label: "Pack hebdomadaire", has: (t) => t.plan === "weekly" },
     { id: "custom", label: "Packs à la carte", has: (t) => t.plan === null },
   ]);
 }

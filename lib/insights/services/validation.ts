@@ -1,7 +1,7 @@
 import { CHECKING_TYPE } from "../dossier/checking";
 import { isMethod } from "@/lib/finance/model";
 import type { PackSale } from "@/lib/finance/service";
-import { isPlan, PLAN_SESSIONS } from "@/lib/packs";
+import { isPackPlan, planSessions } from "@/lib/packs";
 import { isISODate, todayISO } from "../domain/dates";
 import { MAX_PACK_SESSIONS } from "../domain/packs";
 
@@ -69,8 +69,8 @@ export function parsePackSale(fd: FormData): { data?: PackSale; errors: FieldErr
   const price = str(fd, "price");
   const method = str(fd, "method");
   const data: PackSale = {
-    plan: isPlan(plan) ? plan : null,
-    sessions: isPlan(plan) ? PLAN_SESSIONS : Number(str(fd, "totalSessions")),
+    plan: isPackPlan(plan) ? plan : null,
+    sessions: isPackPlan(plan) ? planSessions(plan) : Number(str(fd, "totalSessions")),
     startDate: str(fd, "startDate"),
     expiresAt: str(fd, "expiresAt") || null,
     price: price ? Number(price) : null,
@@ -80,7 +80,7 @@ export function parsePackSale(fd: FormData): { data?: PackSale; errors: FieldErr
     paidOn: str(fd, "paidOn"),
     code: str(fd, "code").toUpperCase(),
   };
-  if (plan && !isPlan(plan)) errors.plan = "Choisissez une formule.";
+  if (plan && !isPackPlan(plan)) errors.plan = "Choisissez une formule.";
   if (!Number.isInteger(data.sessions) || data.sessions < 1 || data.sessions > MAX_PACK_SESSIONS)
     errors.totalSessions = `Entre 1 et ${MAX_PACK_SESSIONS} séances.`;
   if (!isISODate(data.startDate)) errors.startDate = "Date de début requise.";

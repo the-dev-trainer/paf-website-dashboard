@@ -9,7 +9,7 @@ import type { Client, Coach, PaymentMethod } from "@/lib/insights/types";
 import { isPromoCode } from "@/lib/collaborators/model";
 import { dakarNow, openSlots } from "@/lib/consultation-slots";
 import { pafInbox, sendMailQuietly } from "@/lib/mail";
-import { planInfo, planLabel, usualPrice, type Plan } from "@/lib/packs";
+import { planInfo, planLabel, usualPrice, type PackPlan, type Plan } from "@/lib/packs";
 import { consultationPrice, paymentLabel } from "@/lib/payment";
 import { formatPrice, programmes, site } from "@/lib/site";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -62,8 +62,10 @@ type DbError = { code?: string; message: string };
 function fail(error: DbError): never {
   const key = /paf:([a-z_]+)/.exec(error.message)?.[1];
   if (key && MESSAGES[key]) throw new ServiceError(MESSAGES[key]);
-  if (["42P01", "42703", "42883", "PGRST202", "PGRST204", "PGRST205"].includes(error.code ?? "")) {
-    console.error("[finance] Missing table or function: run the latest migration.", error.message);
+  // 23514 on a plan: a kind of pack the database does not know yet.
+  if (["42P01", "42703", "42883", "PGRST202", "PGRST204", "PGRST205"].includes(error.code ?? "") || (error.code === "23514" && error.message.includes("plan_check"))) {
+    // A warning, not an error: the page says what to do.
+    console.warn("[finance] Missing table or function: run the latest migration.", error.message);
     throw new ServiceError(OUTDATED);
   }
   if (error.code === "23505") {
@@ -482,7 +484,7 @@ export async function cancelRegistration(actor: Coach, id: string) {
 /* ------------------------------------------------------------------ */
 
 export type PackSale = {
-  plan: Plan | null;
+  plan: PackPlan | null;
   sessions: number;
   startDate: string;
   expiresAt: string | null;
@@ -586,7 +588,7 @@ async function listTransactions(): Promise<Transaction[]> {
   const base = { clientId: null, plan: null, discount: 0, registrationId: null };
 
   const packs: Transaction[] = pays.map((p) => {
-    const plan = str(p.plan) as Plan | null;
+    const plan = str(p.plan) as PackPlan | null;
     const source: Source = p.kind === "other" ? "other" : p.kind === "pack_renewal" ? "renewal" : plan ? `new_${plan}` : "new_custom";
     return {
       id: p.id as string,

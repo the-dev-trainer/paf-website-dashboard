@@ -1,9 +1,12 @@
 /**
- * The three training packs sold by PAF: shared by the website, the dashboard
- * and the server. Prices in francs CFA. Change them here only.
+ * The training packs sold by PAF: shared by the website, the dashboard and the
+ * server. Prices in francs CFA. Change them here only.
  */
 
+/** Sold on the website and in the dashboard. */
 export type Plan = "standard" | "gold" | "premium";
+/** The weekly pack is only chosen in the dashboard. */
+export type PackPlan = Plan | "weekly";
 
 /** Price of one training session; also used for a custom number of sessions. */
 export const SESSION_PRICE = 15000;
@@ -83,17 +86,26 @@ export const PLANS: PlanInfo[] = [
   },
 ];
 
+/** 3 sessions in 7 days. The consultation is added to the first payment. */
+export const WEEKLY = { id: "weekly", name: "hebdomadaire", sessions: 3, days: 7, price: 40000 + CONSULTATION_PRICE, renewalPrice: 40000, custom: false } as const;
+
+/** Every pack of the dashboard. */
+export const PACK_PLANS = [...PLANS, WEEKLY];
+export const isPackPlan = (v: unknown): v is PackPlan => PACK_PLANS.some((p) => p.id === v);
+export const planSessions = (plan: PackPlan) => (plan === "weekly" ? WEEKLY.sessions : PLAN_SESSIONS);
+
+/** Plans of the website. */
 export const isPlan = (v: unknown): v is Plan => PLANS.some((p) => p.id === v);
 export const planInfo = (plan: Plan) => PLANS.find((p) => p.id === plan)!;
 
 /** Usual price of a pack; null when the co-founders have to set it. */
-export function usualPrice(plan: Plan | null, sessions: number, first: boolean): number | null {
+export function usualPrice(plan: PackPlan | null, sessions: number, first: boolean): number | null {
   if (!plan) return sessions * SESSION_PRICE;
-  const p = planInfo(plan);
+  const p = plan === "weekly" ? WEEKLY : planInfo(plan);
   if (p.custom) return null;
   return first ? p.price : p.renewalPrice;
 }
 
-/** "Pack Gold" or "Pack 8 séances". */
-export const planLabel = (plan: Plan | null, sessions: number) =>
-  plan ? `Pack ${planInfo(plan).name}` : sessions === 1 ? "Séance unique" : `Pack ${sessions} séances`;
+/** "Pack Gold", "Pack hebdomadaire" or "Pack 8 séances". */
+export const planLabel = (plan: PackPlan | null, sessions: number) =>
+  plan ? `Pack ${plan === "weekly" ? WEEKLY.name : planInfo(plan).name}` : sessions === 1 ? "Séance unique" : `Pack ${sessions} séances`;

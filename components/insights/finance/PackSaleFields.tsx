@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { T, useTr } from "@/components/insights/i18n";
 import { METHODS } from "@/lib/finance/model";
+import { addDays } from "@/lib/insights/domain/dates";
 import { PACK_SIZES, packLabel } from "@/lib/insights/domain/packs";
 import type { FieldErrors } from "@/lib/insights/services/validation";
-import { PLAN_SESSIONS, PLANS, usualPrice, type Plan } from "@/lib/packs";
+import { PACK_PLANS, planSessions, usualPrice, WEEKLY, type PackPlan } from "@/lib/packs";
 import { formatPrice } from "@/lib/site";
 import { Field, inputCls } from "../ui";
 
@@ -19,6 +20,7 @@ export function PackSaleFields({
   today,
   errors: e,
   discount = 0,
+  initialPlan = "standard",
 }: {
   /** First pack of a new client: the consultation is included, a referral code can be used. */
   first: boolean;
@@ -27,13 +29,18 @@ export function PackSaleFields({
   errors: FieldErrors;
   /** Referral discount of the client, taken off a renewal. */
   discount?: number;
+  initialPlan?: PackPlan;
 }) {
   const tr = useTr();
-  const [plan, setPlan] = useState<Plan | "">("standard");
+  const [plan, setPlan] = useState<PackPlan | "">(initialPlan);
   const [sessions, setSessions] = useState<number>(PACK_SIZES[0]);
   const usual = usualPrice(plan || null, sessions, first);
   // Null while the admin has not typed another price.
   const [typed, setTyped] = useState<string | null>(null);
+  const [start, setStart] = useState(today);
+  // A weekly pack ends by itself after 7 days. Null while nobody typed another date.
+  const [typedEnd, setTypedEnd] = useState<string | null>(null);
+  const end = typedEnd ?? (plan === "weekly" && start ? addDays(start, WEEKLY.days) : "");
   const [paid, setPaid] = useState(false);
   const price = typed ?? (usual === null ? "" : String(usual));
   const due = Math.max(0, Number(price) - discount);
@@ -46,12 +53,12 @@ export function PackSaleFields({
           name="plan"
           value={plan}
           onChange={(ev) => {
-            setPlan(ev.target.value as Plan | "");
+            setPlan(ev.target.value as PackPlan | "");
             setTyped(null);
           }}
           className={inputCls}
         >
-          {PLANS.map((p) => (
+          {PACK_PLANS.map((p) => (
             <option key={p.id} value={p.id}>
               {tr(`Pack ${p.name}`)}
             </option>
@@ -61,8 +68,8 @@ export function PackSaleFields({
       </Field>
       {plan ? (
         <Field label="Séances achetées" htmlFor="sale-sessions-fixed">
-          <input type="hidden" name="totalSessions" value={PLAN_SESSIONS} />
-          <input id="sale-sessions-fixed" value={PLAN_SESSIONS} readOnly tabIndex={-1} className={`${inputCls} bg-in-subtle text-in-muted`} />
+          <input type="hidden" name="totalSessions" value={planSessions(plan)} />
+          <input id="sale-sessions-fixed" value={planSessions(plan)} readOnly tabIndex={-1} className={`${inputCls} bg-in-subtle text-in-muted`} />
         </Field>
       ) : (
         <Field label="Séances achetées" htmlFor="totalSessions" error={e.totalSessions}>
@@ -85,10 +92,10 @@ export function PackSaleFields({
         </Field>
       )}
       <Field label="Date de début" htmlFor="startDate" error={e.startDate}>
-        <input id="startDate" name="startDate" type="date" defaultValue={today} required className={inputCls} />
+        <input id="startDate" name="startDate" type="date" value={start} onChange={(ev) => setStart(ev.target.value)} required className={inputCls} />
       </Field>
-      <Field label="Date d’expiration" htmlFor="expiresAt" error={e.expiresAt} hint="Facultative.">
-        <input id="expiresAt" name="expiresAt" type="date" className={inputCls} />
+      <Field label="Date d’expiration" htmlFor="expiresAt" error={e.expiresAt} hint={plan === "weekly" ? "7 jours après le début. Vous pouvez la changer." : "Facultative."}>
+        <input id="expiresAt" name="expiresAt" type="date" value={end} onChange={(ev) => setTypedEnd(ev.target.value)} className={inputCls} />
       </Field>
 
       {first && (

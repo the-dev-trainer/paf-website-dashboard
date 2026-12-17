@@ -178,7 +178,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
                         </p>
                       </div>
                     </div>
-                    <RenewPack action={renew} today={today} isAdmin={viewer.isAdmin} discount={code?.discount} />
+                    <RenewPack plan={pack?.plan} action={renew} today={today} isAdmin={viewer.isAdmin} discount={code?.discount} />
                   </div>
                 ) : (
                   <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -207,7 +207,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
             <Panel title="Pack de séances">
               <div className="flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-in-muted"><T>Ce client n’a pas de pack en cours.</T></p>
-                <RenewPack action={renew} today={today} isAdmin={viewer.isAdmin} discount={code?.discount} />
+                <RenewPack plan={pack?.plan} action={renew} today={today} isAdmin={viewer.isAdmin} discount={code?.discount} />
               </div>
             </Panel>
           )}
@@ -479,7 +479,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
 
           {pack && progress && progress.remaining > 0 && (
             <div className="flex justify-end">
-              <RenewPack action={renew} today={today} isAdmin={viewer.isAdmin} discount={code?.discount} variant="secondary" />
+              <RenewPack plan={pack?.plan} action={renew} today={today} isAdmin={viewer.isAdmin} discount={code?.discount} variant="secondary" />
             </div>
           )}
         </aside>

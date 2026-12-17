@@ -60,7 +60,8 @@ function fail(error: PostgrestError): never {
   if (error.code === "23514" && /payment_status_check|dossiers_kind_check/.test(error.message))
     throw new ServiceError("La base de données n’est pas à jour : exécutez la dernière migration Supabase.");
   if (error.code === "42703" || error.code === "PGRST204" || error.code === "42P01" || error.code === "PGRST205") {
-    console.error("[Supabase] Missing column or table: run the latest migration in supabase/migrations.", error);
+    // A warning, not an error: the page says what to do.
+    console.warn("[Supabase] Missing column or table: run the latest migration in supabase/migrations.", error);
     throw new ServiceError("La base de données n’est pas à jour : exécutez la dernière migration Supabase.");
   }
   console.error("[Supabase]", error);

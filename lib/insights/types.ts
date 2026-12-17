@@ -7,7 +7,7 @@
  * full ISO timestamps for moments in time.
  */
 
-import type { Plan } from "@/lib/packs";
+import type { PackPlan } from "@/lib/packs";
 
 export type ID = string;
 
@@ -67,8 +67,8 @@ export type ClientPack = {
   startDate: string;
   expiresAt: string | null;
   status: PackStatus;
-  /** Standard, Gold or Premium; null for a custom number of sessions. */
-  plan?: Plan | null;
+  /** Standard, Gold, Premium or weekly; null for a custom number of sessions. */
+  plan?: PackPlan | null;
   /** End-of-pack recap: signed by the client first, then by their coach. */
   recapClientSignedAt: string | null;
   recapCoachId: ID | null;

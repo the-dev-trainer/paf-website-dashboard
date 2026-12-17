@@ -912,6 +912,10 @@ const FINANCE: Row[] = [
   ["dont {0} offerte", "{0} free included", "{0} gratis incluida"],
   ["dont {0} offertes", "{0} free included", "{0} gratis incluidas"],
   // Packs
+  ["Pack hebdomadaire", "Weekly pack", "Pack semanal"],
+  ["pack hebdomadaire", "weekly pack", "pack semanal"],
+  ["Nouveaux packs hebdomadaires", "New weekly packs", "Nuevos packs semanales"],
+  ["7 jours après le début. Vous pouvez la changer.", "7 days after the start. You can change it.", "7 días después del inicio. Puede cambiarla."],
   ["Pack Standard", "Standard pack", "Pack Standard"],
   ["Pack Gold", "Gold pack", "Pack Gold"],
   ["Pack Premium", "Premium pack", "Pack Premium"],

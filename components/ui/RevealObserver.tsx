@@ -3,26 +3,43 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
+const EASE_OUT_SOFT = "cubic-bezier(0.22, 1, 0.36, 1)"; // --ease-out-soft
+const revealed = new WeakSet<Element>();
+
 /**
- * Adds `.is-visible` to every `[data-reveal]` element as it enters the
- * viewport. Mounted once in the root layout; server components only need
- * the `data-reveal` attribute (and optionally `--reveal-delay`).
+ * Fades the element in. An animation, not a class: React may still have to
+ * hydrate this part of the page, and reports any attribute changed before.
+ */
+function reveal(el: Element) {
+  revealed.add(el);
+  // The stylesheet already shows everything when motion is reduced.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const timing = { duration: 800, delay: parseFloat(getComputedStyle(el).getPropertyValue("--reveal-delay")) || 0, easing: EASE_OUT_SOFT };
+  el.animate({ opacity: [0, 1] }, { ...timing, fill: "forwards" });
+  // Not kept at the end, so the element's own hover movement still works.
+  el.animate({ transform: ["translate3d(0, 14px, 0)", "none"] }, { ...timing, fill: "backwards" });
+}
+
+/**
+ * Reveals every `[data-reveal]` element as it enters the viewport. Mounted
+ * once in the site layout; server components only need the `data-reveal`
+ * attribute (and optionally `--reveal-delay`).
  */
 export function RevealObserver() {
   const pathname = usePathname();
 
   useEffect(() => {
-    const elements = document.querySelectorAll<HTMLElement>("[data-reveal]:not(.is-visible)");
+    const elements = [...document.querySelectorAll("[data-reveal]")].filter((el) => !revealed.has(el));
     if (!("IntersectionObserver" in window)) {
-      elements.forEach((el) => el.classList.add("is-visible"));
+      elements.forEach(reveal);
       return;
     }
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
             io.unobserve(entry.target);
+            reveal(entry.target);
           }
         }
       },
