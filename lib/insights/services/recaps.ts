@@ -1,7 +1,7 @@
 import "server-only";
 import { repo } from "../data";
-import { averageRating } from "../domain/feedback";
-import { packLabel, packProgress } from "../domain/packs";
+import { averageRating, awaitsFeedback } from "../domain/feedback";
+import { boughtSessions, packLabel, packProgress } from "../domain/packs";
 import type { Booking, Client, ClientPack, Coach, TrainingSession } from "../types";
 import { ServiceError } from "./errors";
 import { clientName } from "./notifications";
@@ -22,6 +22,8 @@ export type RecapSession = {
   discomfort: string | null;
   /** The client signed this session's feedback. */
   signed: boolean;
+  /** Their feedback is still expected. */
+  waiting: boolean;
 };
 
 export type PackRecap = {
@@ -37,7 +39,7 @@ export type PackRecap = {
   /** Average of the ratings the client signed. */
   average: number | null;
   clientCancellations: number;
-  /** Session feedback the client still has to sign before signing the recap. */
+  /** Sessions the client still has to review before signing the recap. */
   feedbackToSign: number;
   clientSignedAt: string | null;
   coachId: string | null;
@@ -69,7 +71,7 @@ export function buildRecap(pack: ClientPack, sessions: TrainingSession[], bookin
   return {
     packId: pack.id,
     clientId: pack.clientId,
-    label: packLabel(pack.totalSessions),
+    label: packLabel(boughtSessions(pack)),
     total: pack.totalSessions,
     completed: progress.completed,
     startDate: pack.startDate,
@@ -79,15 +81,16 @@ export function buildRecap(pack: ClientPack, sessions: TrainingSession[], bookin
       id: s.id,
       number: i + 1,
       performedOn: s.performedOn,
-      rating: s.feedbackRating,
-      experience: s.feedbackExperience,
-      discomfort: s.feedbackDiscomfort,
+      rating: s.clientSignedAt ? s.feedbackRating : null,
+      experience: s.clientSignedAt ? s.feedbackExperience : null,
+      discomfort: s.clientSignedAt ? s.feedbackDiscomfort : null,
       signed: !!s.clientSignedAt,
+      waiting: awaitsFeedback(s, pack),
     })),
     average: averageRating(done.filter((s) => s.clientSignedAt).map((s) => s.feedbackRating)),
     clientCancellations: bookings.filter((b) => b.packId === pack.id && b.status === "cancelled" && b.cancelledBy === "client")
       .length,
-    feedbackToSign: done.filter((s) => s.feedbackRating !== null && !s.clientSignedAt).length,
+    feedbackToSign: done.filter((s) => awaitsFeedback(s, pack)).length,
     clientSignedAt: pack.recapClientSignedAt,
     coachId: pack.recapCoachId,
     coachSignedAt: pack.recapCoachSignedAt,
@@ -134,7 +137,7 @@ export async function signRecapAsClient(client: Client, packId: string) {
     if (recap.status === "in_progress") throw new ServiceError("Votre pack n’est pas encore terminé.");
     if (recap.status !== "client") throw new ServiceError("Vous avez déjà signé ce bilan.");
     if (recap.feedbackToSign > 0)
-      throw new ServiceError("Signez d’abord votre avis sur chacune de vos séances, juste au-dessus.");
+      throw new ServiceError("Donnez d’abord votre avis sur chacune de vos séances, dans « Mes avis ».");
 
     const now = new Date().toISOString();
     await tx.packs.update(found.id, { recapClientSignedAt: now, recapCoachId: client.coachId });

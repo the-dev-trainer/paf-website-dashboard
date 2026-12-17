@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assertAdmin, clientForCoach } from "@/lib/insights/auth/access";
 import { requireCoach } from "@/lib/insights/auth/dal";
+import { changeOwnPassword } from "@/lib/auth/change-password";
 import { repo } from "@/lib/insights/data";
 import { isISODate, toISODate } from "@/lib/insights/domain/dates";
 import { startChecking } from "@/lib/insights/services/checkings";
 import { openDossier } from "@/lib/insights/services/dossiers";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isTime } from "@/lib/insights/domain/bookings";
 import { createClient, renewPack, updateClient } from "@/lib/insights/services/clients";
 import {
@@ -19,6 +19,8 @@ import {
 } from "@/lib/insights/services/consultations";
 import { ServiceError } from "@/lib/insights/services/errors";
 import { markAllNotificationsRead, markNotificationRead, notificationMessage } from "@/lib/insights/services/notifications";
+import { sendAsAdmin } from "@/lib/insights/services/messages";
+import { birthdaysSeen } from "@/lib/insights/services/news";
 import { listNotifications } from "@/lib/insights/services/queries";
 import { recordSession, voidSession } from "@/lib/insights/services/sessions";
 import { cancelBookingAsCoach, scheduleBooking } from "@/lib/insights/services/bookings";
@@ -36,11 +38,6 @@ const recordInput = z.object({
   packId: zId,
   requestId: z.string().min(8).max(100),
   performedOn: z.iso.date(),
-  feedback: z.object({
-    experience: z.string().max(5000),
-    discomfort: z.string().max(5000),
-    rating: z.number().int().min(0).max(10),
-  }),
 });
 
 export type FormState = { ok?: boolean; message?: string; errors?: FieldErrors };
@@ -61,6 +58,18 @@ const invalidate = () => revalidatePath("/insights", "layout");
 /** Coaches a client can be assigned to: any active coach for an admin, oneself otherwise. */
 const coachIds = async (actor: Coach) =>
   actor.isAdmin ? (await repo.coaches.list()).filter((c) => c.active).map((c) => c.id) : [actor.id];
+
+/** An admin writes to a client. The open conversation then asks for the new messages itself. */
+export async function sendMessageAction(clientId: string, body: string): Promise<{ ok: boolean; message?: string }> {
+  const coach = await requireCoach();
+  if (!isValid(zId, clientId) || typeof body !== "string") return { ok: false, message: INVALID };
+  try {
+    await sendAsAdmin(coach, clientId, body);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, message: toMessage(e) };
+  }
+}
 
 /** Null if `actor` may work on the client, otherwise the message to show. */
 async function onClient(actor: Coach, clientId: string): Promise<string | null> {
@@ -140,7 +149,6 @@ export async function recordSessionAction(input: {
   packId: string;
   requestId: string;
   performedOn: string;
-  feedback: { experience: string; discomfort: string; rating: number };
 }): Promise<RecordState> {
   const coach = await requireCoach();
   const data = parsed(recordInput, input);
@@ -381,6 +389,14 @@ export async function markNotificationReadAction(id: string) {
   invalidate();
 }
 
+/** The birthday popup was closed: it does not come back for this coach. */
+export async function birthdaysSeenAction(until: string) {
+  const coach = await requireCoach();
+  if (!isValid(z.iso.datetime({ offset: true }), until)) return;
+  await birthdaysSeen(coach, until);
+  invalidate();
+}
+
 export async function markAllNotificationsReadAction() {
   const coach = await requireCoach();
   await markAllNotificationsRead(await visibleNotificationIds(coach));
@@ -467,20 +483,5 @@ export async function updateProfileAction(_prev: FormState, fd: FormData): Promi
 
 export async function changePasswordAction(_prev: FormState, fd: FormData): Promise<FormState> {
   await requireCoach();
-  const password = String(fd.get("password") ?? "");
-  const confirm = String(fd.get("confirm") ?? "");
-  const errors: FieldErrors = {};
-  if (password.length < 8) errors.password = "Au moins 8 caractères.";
-  else if (password.length > 72) errors.password = "72 caractères maximum.";
-  if (confirm !== password) errors.confirm = "Les deux mots de passe ne correspondent pas.";
-  if (Object.keys(errors).length) return { errors };
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) {
-    if (error.code === "same_password") return { errors: { password: "C’est déjà votre mot de passe actuel." } };
-    if (error.code === "weak_password") return { errors: { password: "Mot de passe trop faible." } };
-    console.error("[PAF Insights]", error);
-    return { message: "Impossible de modifier le mot de passe. Réessayez." };
-  }
-  return { ok: true, message: "Mot de passe modifié." };
+  return changeOwnPassword(fd);
 }

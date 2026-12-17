@@ -11,7 +11,7 @@ import type { TrainingSession } from "@/lib/insights/types";
  * feedback (non-admin coaches), the answers and ratings are left out on the
  * server, not just hidden: see `sessionView`.
  */
-export type SessionView = Omit<TrainingSession, "requestId" | "coachId" | "clientId" | "packId"> & { hasFeedback: boolean };
+export type SessionView = Omit<TrainingSession, "requestId" | "coachId" | "clientId" | "packId">;
 import { Dialog } from "../Dialog";
 import { IconCheck, IconSessions, IconUndo } from "../icons";
 import { btn, EmptyState, inputCls } from "../ui";
@@ -28,7 +28,7 @@ export function SessionHistory({
   total: number;
   /** Ratings and written feedback: admins only. */
   showFeedback: boolean;
-  /** Whether the client can sign in to their space to sign their feedback. */
+  /** Whether the client can sign in to their space to give their feedback. */
   clientHasAccess: boolean;
 }) {
   const [target, setTarget] = useState<SessionView | null>(null);
@@ -74,7 +74,7 @@ export function SessionHistory({
                 {showFeedback && s.feedbackRating !== null && !voided && (
                   <RatingBadge rating={s.feedbackRating} withLabel={false} />
                 )}
-                {s.hasFeedback && !voided && <SignatureStatus session={s} clientHasAccess={clientHasAccess} />}
+                {!voided && <SignatureStatus session={s} clientHasAccess={clientHasAccess} />}
                 {!voided && !s.clientSignedAt && (
                   <button type="button" onClick={() => setTarget(s)} className={btn("ghost", "sm")}>
                     <IconUndo className="h-4 w-4" />
@@ -128,12 +128,12 @@ function SignatureStatus({ session, clientHasAccess }: { session: SessionView; c
     <span
       title={
         tr(clientHasAccess
-          ? "Le client doit signer son retour depuis son espace"
-          : "Le client n’a pas d’accès actif à son espace : il ne peut pas signer")
+          ? "Le client doit donner son avis depuis son espace"
+          : "Le client n’a pas d’accès actif à son espace : il ne peut pas donner son avis")
       }
       className="inline-flex h-6 items-center rounded-full bg-in-subtle px-2 text-xs font-medium whitespace-nowrap text-in-muted"
     >
-      <T>{clientHasAccess ? "À signer" : "Sans accès client"}</T>
+      <T>{clientHasAccess ? "Avis en attente" : "Sans accès client"}</T>
     </span>
   );
 }

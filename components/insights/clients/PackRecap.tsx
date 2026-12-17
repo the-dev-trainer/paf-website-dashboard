@@ -1,4 +1,5 @@
 import { T } from "@/components/insights/i18n";
+import Link from "next/link";
 import { formatDate, formatRelative } from "@/lib/insights/domain/dates";
 import type { PackRecap as Recap } from "@/lib/insights/services/recaps";
 import { IconCheck } from "../icons";
@@ -71,15 +72,13 @@ export function PackRecap({
               </span>
               <span className="flex-1"><T>{formatDate(x.performedOn)}</T></span>
               {x.rating !== null && <RatingBadge rating={x.rating} withLabel={false} />}
-              {x.rating !== null &&
-                (x.signed ? (
-                  <>
-                    <IconCheck className="h-4 w-4 text-in-ok" />
-                    <span className="sr-only"><T>Avis signé</T></span>
-                  </>
-                ) : (
-                  <span className="text-[0.7rem] text-in-warn"><T>non signé</T></span>
-                ))}
+              {x.signed && (
+                <>
+                  <IconCheck className="h-4 w-4 text-in-ok" />
+                  <span className="sr-only"><T>Avis signé</T></span>
+                </>
+              )}
+              {x.waiting && <span className="text-[0.7rem] text-in-warn"><T>Avis en attente</T></span>}
             </div>
             {(x.experience || x.discomfort) && (
               <details className="mt-1.5 ml-13">
@@ -87,7 +86,7 @@ export function PackRecap({
                   <T>{you ? "Votre retour" : "Retour du client"}</T>
                 </summary>
                 <div className="mt-2 rounded-lg bg-in-subtle px-3 py-2.5">
-                  <FeedbackDetails experience={x.experience} discomfort={x.discomfort} />
+                  <FeedbackDetails experience={x.experience} discomfort={x.discomfort} own={you} />
                 </div>
               </details>
             )}
@@ -118,8 +117,8 @@ export function PackRecap({
         <div className="mt-5 border-t border-in-border pt-4">
           {signAs === "client" && recap.feedbackToSign > 0 ? (
             <p className="rounded-lg bg-in-warn-soft px-3 py-2.5 text-[0.8rem] text-in-warn">
-              <T>Signez d’abord votre avis sur {recap.feedbackToSign === 1 ? "la séance" : `les ${recap.feedbackToSign} séances`}{" "}
-              non signée{recap.feedbackToSign > 1 ? "s" : ""}, plus haut sur cette page.</T>
+              Avant de signer, donnez votre avis sur {recap.feedbackToSign === 1 ? "votre dernière séance en attente" : `vos ${recap.feedbackToSign} séances en attente`}.{" "}
+              <Link href="/espace-client/avis" className="font-semibold underline underline-offset-2">Donner mon avis</Link>
             </p>
           ) : (
             <RecapSignButton packId={recap.packId} as={signAs} />

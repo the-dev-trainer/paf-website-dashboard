@@ -275,7 +275,7 @@ function PriceDialog({ row, onClose }: { row: RegistrationRow | null; onClose: (
         </Field>
         {row && row.discount > 0 && (
           <p className="text-sm text-in-muted">
-            <T>Une remise de {formatPrice(row.discount)} sera déduite (code de parrainage).</T>
+            <T>Une remise de {formatPrice(row.discount)} sera déduite (code utilisé à l’inscription).</T>
           </p>
         )}
         <DialogButtons busy={busy} onCancel={onClose} label="Fixer le tarif" />

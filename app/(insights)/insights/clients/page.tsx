@@ -9,6 +9,7 @@ import { codeSummaries, type CodeSummary } from "@/lib/finance/service";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { formatDate } from "@/lib/insights/domain/dates";
 import { fullName, listClientSummaries, matchesFilter, type ClientFilter } from "@/lib/insights/services/queries";
+import { boughtSessions } from "@/lib/insights/domain/packs";
 import { planLabel } from "@/lib/packs";
 import { formatPrice } from "@/lib/site";
 
@@ -140,7 +141,7 @@ async function ClientsTable({ searchParams }: { searchParams: PageProps<"/insigh
                       </span>
                     </Link>
                   </td>
-                  <td className="px-3 py-3 text-in-muted"><T>{pack ? planLabel(pack.plan ?? null, pack.totalSessions) : "Aucun pack"}</T></td>
+                  <td className="px-3 py-3 text-in-muted"><T>{pack ? planLabel(pack.plan ?? null, boughtSessions(pack)) : "Aucun pack"}</T></td>
                   <td className="px-3 py-3">
                     {progress ? (
                       <span className="flex items-center gap-3">

@@ -1,12 +1,19 @@
+import type { ClientPack, TrainingSession } from "../types";
+
 /**
- * Client feedback collected after each training session.
- * The client rates their coach out of 10:
+ * Client feedback on each training session. Coaches only record the session:
+ * the client alone answers and rates their coach, in their space.
+ * The rating is out of 10:
  *   1 to 5   not good
  *   6 to 8   normal
  *   9 and 10 good
  */
 
 export const FEEDBACK_TEXT_MAX = 1000;
+
+/** The client still has to give their feedback. Not asked any more once they signed the recap of the pack. */
+export const awaitsFeedback = (s: Pick<TrainingSession, "status" | "clientSignedAt">, pack: Pick<ClientPack, "recapClientSignedAt"> | undefined) =>
+  s.status === "completed" && !s.clientSignedAt && !pack?.recapClientSignedAt;
 
 /** Ratings at or below this alert the coaches. */
 export const LOW_RATING_MAX = 5;

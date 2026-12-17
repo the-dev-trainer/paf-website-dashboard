@@ -5,7 +5,8 @@ import { repo } from "@/lib/insights/data";
 import { formatDate } from "@/lib/insights/domain/dates";
 import { ServiceError } from "@/lib/insights/services/errors";
 import { takenConsultationSlots } from "@/lib/insights/services/public-booking";
-import type { Coach, PaymentMethod } from "@/lib/insights/types";
+import type { Client, Coach, PaymentMethod } from "@/lib/insights/types";
+import { isPromoCode } from "@/lib/collaborators/model";
 import { dakarNow, openSlots } from "@/lib/consultation-slots";
 import { pafInbox, sendMailQuietly } from "@/lib/mail";
 import { planInfo, planLabel, usualPrice, type Plan } from "@/lib/packs";
@@ -47,6 +48,13 @@ const MESSAGES: Record<string, string> = {
   not_paid: "Votre paiement doit être vérifié avant de choisir un rendez-vous.",
   already_booked: "Vous avez déjà un rendez-vous.",
   expense_missing: "Dépense introuvable.",
+  promo_unknown: "Ce code promo n’existe pas.",
+  promo_inactive: "Ce code promo n’est pas actif.",
+  promo_self: "Vous ne pouvez pas utiliser votre propre code promo.",
+  promo_not_new: "Les codes promo sont réservés aux nouveaux clients.",
+  collaborator_missing: "Collaborateur introuvable.",
+  collaborator_decided: "C’est déjà fait. Actualisez la page.",
+  payout_changed: "Le montant à verser a changé. Actualisez la page.",
 };
 
 type DbError = { code?: string; message: string };
@@ -78,7 +86,7 @@ export async function ifReady<T>(work: Promise<T>): Promise<T | null> {
   }
 }
 
-async function rpc<T>(name: string, args: Row): Promise<T> {
+export async function rpc<T>(name: string, args: Row): Promise<T> {
   const { data, error } = await db().rpc(name, args);
   if (error) fail(error);
   return data as T;
@@ -86,7 +94,7 @@ async function rpc<T>(name: string, args: Row): Promise<T> {
 
 const PAGE = 1000;
 /** Every row of a table. Supabase returns at most 1000 at a time: totals need them all. */
-async function all(table: string): Promise<Row[]> {
+export async function all(table: string): Promise<Row[]> {
   const rows: Row[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await db().from(table).select("*").order("id").range(from, from + PAGE - 1);
@@ -96,7 +104,7 @@ async function all(table: string): Promise<Row[]> {
   }
 }
 
-async function one(table: string, column: string, value: string): Promise<Row | null> {
+export async function one(table: string, column: string, value: string): Promise<Row | null> {
   const { data, error } = await db().from(table).select("*").eq(column, value).maybeSingle();
   if (error) fail(error);
   return data as Row | null;
@@ -127,7 +135,7 @@ export async function register(input: RegistrationInput): Promise<string> {
   const plan = planInfo(input.plan);
   // The price always comes from the server, never from the form.
   const price = usualPrice(input.plan, 12, true);
-  const token = await rpc<string>("create_registration", {
+  const token = await rpc<string>(isPromoCode(input.code) ? "create_collaborator_registration" : "create_registration", {
     p: {
       token: randomBytes(24).toString("base64url"),
       plan: input.plan,
@@ -335,7 +343,16 @@ export type AdminRegistration = {
 
 export async function listRegistrations(actor: Coach): Promise<AdminRegistration[]> {
   assertAdmin(actor);
-  const [regs, pays, refs, clients] = await Promise.all([all("pack_registrations"), all("payments"), all("referrals"), repo.clients.list()]);
+  const [regs, pays, refs, clients, brought, collaborators] = await Promise.all([
+    all("pack_registrations"),
+    all("payments"),
+    all("referrals"),
+    repo.clients.list(),
+    // Nothing before the collaborators migration.
+    ifReady(all("collaborator_clients")),
+    ifReady(all("collaborators")),
+  ]);
+  const promoOf = new Map((brought ?? []).map((b) => [b.registration_id, { discount: b.discount as number, owner: collaborators?.find((c) => c.id === b.collaborator_id) }]));
   const payOf = new Map(pays.filter((p) => p.registration_id).map((p) => [p.registration_id, p]));
   const refOf = new Map(refs.filter((r) => r.registration_id).map((r) => [r.registration_id, r]));
   return regs
@@ -343,6 +360,7 @@ export async function listRegistrations(actor: Coach): Promise<AdminRegistration
       const p = payOf.get(r.id);
       const ref = refOf.get(r.id);
       const owner = clients.find((c) => c.id === ref?.referrer_client_id);
+      const promo = promoOf.get(r.id);
       return {
         id: r.id as string,
         paymentId: str(p?.id),
@@ -356,12 +374,12 @@ export async function listRegistrations(actor: Coach): Promise<AdminRegistration
         status: r.status as AdminRegistration["status"],
         paymentStatus: str(p?.status),
         listPrice: (p?.list_price as number) ?? null,
-        discount: (p?.discount as number) ?? (ref?.new_client_discount as number) ?? 0,
+        discount: (p?.discount as number) ?? (ref?.new_client_discount as number) ?? promo?.discount ?? 0,
         amount: (p?.amount as number) ?? null,
         method: str(p?.method),
         reference: str(p?.reference),
-        code: str(ref?.code),
-        referrer: owner ? `${owner.firstName} ${owner.lastName}` : null,
+        code: str(ref?.code ?? promo?.owner?.promo_code),
+        referrer: owner ? `${owner.firstName} ${owner.lastName}` : promo?.owner ? `${promo.owner.first_name} ${promo.owner.last_name}` : null,
         clientId: str(r.client_id),
       };
     })
@@ -492,6 +510,7 @@ export type NewClient = {
 /** Creates a client with a first pack, or renews the pack of `client`. Records what is due or paid. */
 export async function startPack(actor: Coach, client: NewClient | string, sale: PackSale): Promise<string> {
   const renewal = typeof client === "string";
+  if (isPromoCode(sale.code ?? "")) throw new ServiceError("Les codes promo des collaborateurs fonctionnent uniquement pour une inscription sur le site.");
   const usual = usualPrice(sale.plan, sale.sessions, !renewal);
   let price = actor.isAdmin ? (sale.price ?? usual) : usual;
   if (price === null && renewal) {
@@ -868,13 +887,24 @@ export async function codeSummaries(): Promise<Map<string, CodeSummary>> {
   }
 }
 
-export type MyReferral = CodeSummary & Pick<ReferralSettings, "rewards" | "newClientDiscount"> & { maxDiscount: number | null };
+export type MyReferral = {
+  code: string;
+  newClientDiscount: number;
+  /** Null while the database has an older version of packs_budget_referrals: the code works, the amounts are unknown. */
+  earned: (CodeSummary & Pick<ReferralSettings, "rewards"> & { maxDiscount: number | null }) | null;
+};
 
-/** For the client space: their own code only. Null before the migration. */
-export async function clientReferral(clientId: string): Promise<MyReferral | null> {
+/** For the client space: their own code only. Null before the migration, or when referrals are off. */
+export async function clientReferral(client: Pick<Client, "id" | "referralCode">): Promise<MyReferral | null> {
+  if (!client.referralCode) return null;
   const [codes, s] = await Promise.all([codeSummaries(), referralSettings().catch(() => null)]);
-  const mine = codes.get(clientId);
-  return mine && s ? { ...mine, rewards: s.rewards, newClientDiscount: s.newClientDiscount, maxDiscount: s.scope === "client" ? s.maxDiscount : null } : null;
+  if (!s?.enabled) return null;
+  const mine = codes.get(client.id);
+  return {
+    code: client.referralCode,
+    newClientDiscount: s.newClientDiscount,
+    earned: mine ? { ...mine, rewards: s.rewards, maxDiscount: s.scope === "client" ? s.maxDiscount : null } : null,
+  };
 }
 
 export type ReferralRow = {

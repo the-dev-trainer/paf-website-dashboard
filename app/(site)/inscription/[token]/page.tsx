@@ -58,7 +58,7 @@ async function Registration({ params }: Pick<PageProps<"/inscription/[token]">, 
           {r.listPrice !== null && r.discount > 0 && (
             <>
               <Line label="Tarif" value={formatPrice(r.listPrice)} />
-              <Line label="Remise" value={`– ${formatPrice(r.discount)} (code de parrainage)`} />
+              <Line label="Remise" value={`– ${formatPrice(r.discount)}`} />
             </>
           )}
           <Line label="À payer" value={r.amount === null ? "Tarif en préparation" : formatPrice(r.amount)} />

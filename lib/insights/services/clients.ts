@@ -5,6 +5,7 @@ import { planLabel } from "@/lib/packs";
 import { packProgress } from "../domain/packs";
 import type { Coach } from "../types";
 import { ServiceError } from "./errors";
+import { grantBirthdayGifts } from "./news";
 import { syncClientLoginEmail } from "./client-access";
 import { clientName, notifyThresholdCrossing } from "./notifications";
 import type { ClientInput } from "./validation";
@@ -51,17 +52,19 @@ export async function updateClient(actor: Coach, clientId: string, input: Client
     if (pack) {
       const sessions = await tx.sessions.list({ packId: pack.id });
       const before = packProgress(pack, sessions);
-      if (input.totalSessions < before.completed)
+      // The form holds the sessions bought; those offered come on top.
+      const total = input.totalSessions + (pack.giftSessions ?? 0);
+      if (total < before.completed)
         throw new ServiceError(
           `Le pack ne peut pas compter moins de séances que celles déjà effectuées (${before.completed}).`,
         );
       const packChanged =
-        pack.totalSessions !== input.totalSessions ||
+        pack.totalSessions !== total ||
         pack.startDate !== input.startDate ||
         pack.expiresAt !== input.expiresAt;
       if (packChanged) {
         const updated = await tx.packs.update(pack.id, {
-          totalSessions: input.totalSessions,
+          totalSessions: total,
           startDate: input.startDate,
           expiresAt: input.expiresAt,
         });
@@ -69,10 +72,10 @@ export async function updateClient(actor: Coach, clientId: string, input: Client
           type: "pack_updated",
           clientId,
           coachId: actor.id,
-          message: `Pack de ${clientName(input)} mis à jour : ${before.completed}/${input.totalSessions} séances.`,
+          message: `Pack de ${clientName(input)} mis à jour : ${before.completed}/${total} séances.`,
           createdAt: stamp(),
         });
-        const after = input.totalSessions - before.completed;
+        const after = total - before.completed;
         await notifyThresholdCrossing(tx, updated, before.remaining, after);
       }
     }
@@ -92,6 +95,8 @@ export async function renewPack(actor: Coach, clientId: string, sale: PackSale) 
   const client = await repo.clients.get(clientId);
   if (!client) throw new ServiceError("Client introuvable.");
   await startPack(actor, clientId, sale);
+  // A birthday session may be waiting for this pack.
+  await grantBirthdayGifts();
   await repo.activity.create({
     type: "pack_created",
     clientId,

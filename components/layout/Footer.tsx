@@ -128,6 +128,7 @@ export function Footer() {
               {[
                 { href: routes.clientLogin, label: "Espace client (centre)" },
                 { href: routes.memberLogin, label: "Cours en ligne & e-books" },
+                { href: routes.collaboratorLogin, label: "Espace collaborateur" },
                 { href: routes.login, label: "Espace coach" },
               ].map((l) => (
                 <li key={l.href}>

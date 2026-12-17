@@ -8,7 +8,7 @@ import { clientName, notifyLowRating } from "./notifications";
 
 export type FeedbackInput = { experience: string; discomfort: string; rating: number };
 
-/** Checks the three answers and returns them trimmed. Same rules for the coach and the client. */
+/** Checks the three answers and returns them trimmed. */
 export function validateFeedback(input: FeedbackInput): FeedbackInput {
   const experience = input.experience.trim();
   const discomfort = input.discomfort.trim();
@@ -21,9 +21,9 @@ export function validateFeedback(input: FeedbackInput): FeedbackInput {
 }
 
 /**
- * The client signs the feedback of one of their sessions from their own
- * space, after reviewing (and possibly correcting) what the coach entered.
- * The session is then locked, also by the database (`session_signed`).
+ * The client gives and signs the feedback of one of their sessions, from their
+ * own space. The session is then locked, also by the database
+ * (`session_signed`). Nothing a coach may have entered before is kept.
  */
 export async function signSessionFeedback(client: Client, input: FeedbackInput & { sessionId: string }) {
   const feedback = validateFeedback(input);
@@ -34,35 +34,23 @@ export async function signSessionFeedback(client: Client, input: FeedbackInput &
     if (!session || session.clientId !== client.id) throw new ServiceError("Séance introuvable.");
     if (session.status !== "completed") throw new ServiceError("Cette séance a été annulée par votre coach.");
     if (session.clientSignedAt) throw new ServiceError("Vous avez déjà signé cette séance.");
-    if (session.feedbackRating === null) throw new ServiceError("Cette séance n’a pas de retour à signer.");
 
-    const changed =
-      feedback.experience !== session.feedbackExperience ||
-      feedback.discomfort !== session.feedbackDiscomfort ||
-      feedback.rating !== session.feedbackRating;
     const now = new Date().toISOString();
     const signed = await tx.sessions.update(session.id, {
       feedbackExperience: feedback.experience,
       feedbackDiscomfort: feedback.discomfort,
       feedbackRating: feedback.rating,
       clientSignedAt: now,
-      clientChangedFeedback: changed,
+      clientChangedFeedback: false,
     });
 
-    const ratingNote =
-      feedback.rating !== session.feedbackRating
-        ? `note corrigée de ${session.feedbackRating}/10 à ${feedback.rating}/10`
-        : changed
-          ? `réponses corrigées, note ${feedback.rating}/10`
-          : `note ${feedback.rating}/10`;
     await tx.activity.create({
       type: "feedback_signed",
       clientId: client.id,
       coachId: session.coachId,
-      message: `${clientName(client)} a signé son retour sur la séance du ${formatDate(session.performedOn)} : ${ratingNote}.`,
+      message: `${clientName(client)} a signé son retour sur la séance du ${formatDate(session.performedOn)} : note ${feedback.rating}/10.`,
       createdAt: now,
     });
     await notifyLowRating(tx, signed);
-    return { changed };
   });
 }

@@ -8,12 +8,24 @@ import { Logo } from "@/components/ui/Logo";
 import { CartButton } from "@/components/boutique/CartButton";
 
 const HOVER_CLOSE_DELAY = 160;
-const LOGIN_MENU = "Se connecter";
 
-const LOGIN_LINKS = [
+type MenuLink = { href: string; label: string; text: string };
+
+const REGISTER_LINKS: MenuLink[] = [
+  { href: routes.register, label: "Nouveau client", text: "Choisir un pack et s’inscrire" },
+  { href: routes.collaborator, label: "Collaborateur", text: "Recevoir un code promo et gagner des commissions" },
+];
+
+const LOGIN_LINKS: MenuLink[] = [
   { href: routes.clientLogin, label: "Espace client", text: "Clients du centre : mes séances et ma progression" },
   { href: routes.memberLogin, label: "Cours en ligne & e-books", text: "Mes vidéos, mes e-books et mes paiements" },
+  { href: routes.collaboratorLogin, label: "Espace collaborateur", text: "Mon code promo, mes clients et mes gains" },
   { href: routes.login, label: "Espace coach", text: "Réservé aux coachs PAF" },
+];
+
+const ACCOUNT_MENUS = [
+  { label: "Se connecter", links: LOGIN_LINKS, icon: true },
+  { label: "S’inscrire", links: REGISTER_LINKS, filled: true },
 ];
 
 export function Navbar() {
@@ -138,21 +150,16 @@ export function Navbar() {
               </Fragment>
             ) : (
               <li key={item.label} className={item.href === routes.contact ? "flex items-center" : undefined}>
-                {item.href === routes.contact && (
-                  <LoginDropdown
-                    open={openMenu === LOGIN_MENU}
-                    onToggle={() => setOpenMenu((cur) => (cur === LOGIN_MENU ? null : LOGIN_MENU))}
-                    onClose={() => setOpenMenu(null)}
-                  />
-                )}
-                {item.href === routes.contact && (
-                  <Link
-                    href={routes.register}
-                    className="ml-2 inline-flex h-10 items-center rounded-full bg-white px-4 text-sm font-semibold whitespace-nowrap text-ink transition-colors duration-300 hover:bg-purple"
-                  >
-                    S’inscrire
-                  </Link>
-                )}
+                {item.href === routes.contact &&
+                  ACCOUNT_MENUS.map((m) => (
+                    <AccountDropdown
+                      key={m.label}
+                      {...m}
+                      open={openMenu === m.label}
+                      onToggle={() => setOpenMenu((cur) => (cur === m.label ? null : m.label))}
+                      onClose={() => setOpenMenu(null)}
+                    />
+                  ))}
                 <Link
                   href={item.href}
                   className={
@@ -280,28 +287,46 @@ function DesktopDropdown({
 
 /* ------------------------------------------------------------------ */
 
-/** "Se connecter" opens a small menu: coach space or client space. */
-function LoginDropdown({ open, onToggle, onClose }: { open: boolean; onToggle: () => void; onClose: () => void }) {
+/** "Se connecter" and "S’inscrire" each open a small menu: which kind of account. */
+function AccountDropdown({
+  label,
+  links,
+  icon = false,
+  filled = false,
+  open,
+  onToggle,
+  onClose,
+}: {
+  label: string;
+  links: MenuLink[];
+  icon?: boolean;
+  filled?: boolean;
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+}) {
   const panelId = useId();
   return (
     <div
-      className="relative ml-2 xl:ml-3"
+      className={`relative ml-2 ${filled ? "" : "xl:ml-3"}`}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onClose();
       }}
     >
       <button
         type="button"
-        data-menu-trigger={LOGIN_MENU}
+        data-menu-trigger={label}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={onToggle}
-        className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors duration-300 ${
-          open ? "border-purple text-purple" : "border-white/25 text-white hover:border-purple hover:text-purple"
+        className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm whitespace-nowrap transition-colors duration-300 ${
+          filled
+            ? `font-semibold text-ink ${open ? "border-purple bg-purple" : "border-white bg-white hover:border-purple hover:bg-purple"}`
+            : `font-medium ${open ? "border-purple text-purple" : "border-white/25 text-white hover:border-purple hover:text-purple"}`
         }`}
       >
-        <UserIcon />
-        Se connecter
+        {icon && <UserIcon />}
+        {label}
         <Chevron open={open} />
       </button>
 
@@ -312,7 +337,7 @@ function LoginDropdown({ open, onToggle, onClose }: { open: boolean; onToggle: (
         }`}
       >
         <ul className="rounded-xl border border-white/10 bg-night p-2 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.7)]">
-          {LOGIN_LINKS.map((l) => (
+          {links.map((l) => (
             <li key={l.href}>
               <Link
                 href={l.href}
@@ -420,13 +445,19 @@ function MobileMenu({ open, compact, onNavigate }: { open: boolean; compact: boo
         })}
       </ul>
       <div className="px-5 pb-16 sm:px-8">
-        <Link
-          href={routes.register}
-          onClick={onNavigate}
-          className="mb-8 flex items-center justify-center rounded-full bg-purple py-3.5 text-base font-semibold text-ink transition-colors hover:bg-white"
-        >
-          S’inscrire
-        </Link>
+        <p className="mb-3 text-sm font-medium text-white/50">S’inscrire</p>
+        <div className="mb-8 grid grid-cols-2 gap-3">
+          {REGISTER_LINKS.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              onClick={onNavigate}
+              className="flex items-center justify-center rounded-full bg-purple px-3 py-3.5 text-center text-base font-semibold text-ink transition-colors hover:bg-white"
+            >
+              {l.label}
+            </Link>
+          ))}
+        </div>
         <p className="mb-3 text-sm font-medium text-white/50">Se connecter</p>
         <div className="grid grid-cols-2 gap-3">
           {LOGIN_LINKS.map((l) => (
@@ -434,7 +465,7 @@ function MobileMenu({ open, compact, onNavigate }: { open: boolean; compact: boo
               key={l.href}
               href={l.href}
               onClick={onNavigate}
-              className="flex items-center justify-center gap-2 rounded-full border border-white/25 py-3.5 text-base font-medium text-white transition-colors hover:border-purple hover:text-purple"
+              className="flex items-center justify-center gap-2 rounded-full border border-white/25 px-3 py-3 text-center text-[0.95rem] leading-tight font-medium text-white transition-colors hover:border-purple hover:text-purple"
             >
               <UserIcon />
               {l.label}
@@ -448,7 +479,7 @@ function MobileMenu({ open, compact, onNavigate }: { open: boolean; compact: boo
 
 function UserIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5">
       <circle cx="8" cy="5.5" r="2.75" />
       <path d="M2.75 14c.6-2.6 2.75-4.25 5.25-4.25s4.65 1.65 5.25 4.25" strokeLinecap="round" />
     </svg>

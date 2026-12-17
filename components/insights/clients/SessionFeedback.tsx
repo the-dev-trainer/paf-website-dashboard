@@ -70,8 +70,8 @@ export function RatingPicker({
   );
 }
 
-/** The client's answers, as shown in the session history. */
-export function FeedbackDetails({ experience, discomfort }: { experience: string | null; discomfort: string | null }) {
+/** The client's answers, as shown in the session history. `own`: shown to the client. */
+export function FeedbackDetails({ experience, discomfort, own }: { experience: string | null; discomfort: string | null; own?: boolean }) {
   return (
     <dl className="space-y-2 text-[0.8rem] leading-snug">
       <div>
@@ -79,7 +79,7 @@ export function FeedbackDetails({ experience, discomfort }: { experience: string
         <dd className="whitespace-pre-line">{experience || <T>Non renseigné</T>}</dd>
       </div>
       <div>
-        <dt className="text-in-faint"><T>Ce avec quoi le client n’a pas été à l’aise</T></dt>
+        <dt className="text-in-faint"><T>{own ? "Ce avec quoi vous n’avez pas été à l’aise" : "Ce avec quoi le client n’a pas été à l’aise"}</T></dt>
         <dd className="whitespace-pre-line">{discomfort || <T>Non renseigné</T>}</dd>
       </div>
     </dl>

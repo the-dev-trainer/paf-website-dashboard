@@ -17,6 +17,7 @@ import {
   setPremiumPrice,
   startReceiptUpload,
 } from "@/lib/finance/service";
+import { decideCollaborator, payCollaborator } from "@/lib/collaborators/service";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { ServiceError } from "@/lib/insights/services/errors";
 import type { Coach } from "@/lib/insights/types";
@@ -24,7 +25,7 @@ import { formatPrice } from "@/lib/site";
 import { INVALID, zId } from "@/lib/validation";
 
 /**
- * Registrations, payments, expenses and referrals. Admins only: checked here
+ * Registrations, payments, expenses, referrals and collaborators. Admins only: checked here
  * and again in every service function. Amounts and dates are validated here,
  * then by the database.
  */
@@ -180,5 +181,23 @@ export async function saveReferralSettingsAction(input: z.input<typeof referralI
   return admin(referralInput, input, async (actor, v) => {
     await saveReferralSettings(actor, v);
     return "Règles de parrainage enregistrées.";
+  });
+}
+
+const decisionInput = z.object({ id: zId, active: z.boolean() });
+export async function decideCollaboratorAction(input: z.input<typeof decisionInput>) {
+  return admin(decisionInput, input, async (actor, v) => {
+    await decideCollaborator(actor, v.id, v.active);
+    revalidatePath("/(insights)/espace-collaborateur/(espace)", "layout");
+    return v.active ? "Code promo activé." : "Code promo désactivé.";
+  });
+}
+
+const payoutInput = z.object({ id: zId, amount: zMoney, method: zMethod, paidOn: zDay, requestId: zId });
+export async function payCollaboratorAction(input: z.input<typeof payoutInput>) {
+  return admin(payoutInput, input, async (actor, v) => {
+    await payCollaborator(actor, v);
+    revalidatePath("/(insights)/espace-collaborateur/(espace)", "layout");
+    return "Versement enregistré dans les dépenses.";
   });
 }

@@ -38,11 +38,9 @@ export function ProfileForm({ name, title }: { name: string; title: string }) {
   );
 }
 
-export function PasswordForm() {
-  const [state, action, pending] = useActionState(async (prev: FormState, fd: FormData) => {
-    const result = await changePasswordAction(prev, fd);
-    return result;
-  }, {});
+/** `change`: the action of the client space; the coach's own by default. */
+export function PasswordForm({ change = changePasswordAction }: { change?: (prev: FormState, fd: FormData) => Promise<FormState> }) {
+  const [state, action, pending] = useActionState(change, {});
   useResultToast(state);
   const e = state.errors ?? {};
   return (

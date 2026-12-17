@@ -88,12 +88,12 @@ export function RegistrationForm({ initialPlan, initialCode }: { initialPlan: Pl
             <Field name="birthDate" label="Date de naissance" type="date" autoComplete="bday" required defaultValue={v.birthDate} error={err.birthDate} />
             <Field
               name="code"
-              label="Code de parrainage"
+              label="Code de parrainage ou code promo"
               autoComplete="off"
               placeholder="PAF-XXXXX"
               defaultValue={v.code ?? initialCode}
               error={err.code}
-              hint="Facultatif : le code d’un client PAF vous donne une remise."
+              hint="Facultatif : le code d’un client PAF ou d’un collaborateur vous donne une remise."
             />
           </div>
           <label className="block">
@@ -149,7 +149,7 @@ export function RegistrationForm({ initialPlan, initialCode }: { initialPlan: Pl
   );
 }
 
-function Field({
+export function Field({
   name,
   label,
   error,

@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { changeOwnPassword, type PasswordState } from "@/lib/auth/change-password";
 import { wrongDoorMessage } from "@/lib/auth/account-kind";
 import { activeClientForUser, getAuthUser, requireClient } from "@/lib/insights/auth/dal";
 import { cancelBookingAsClient } from "@/lib/insights/services/bookings";
 import { ServiceError } from "@/lib/insights/services/errors";
 import { signSessionFeedback } from "@/lib/insights/services/feedback";
+import { sendAsClient } from "@/lib/insights/services/messages";
 import { recordSignOut } from "@/lib/insights/services/presence";
 import { signRecapAsClient } from "@/lib/insights/services/recaps";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -58,6 +60,24 @@ export async function clientSignOut() {
   redirect("/espace-client/connexion");
 }
 
+export async function sendMyMessageAction(body: string): Promise<{ ok: boolean; message?: string }> {
+  const client = await requireClient();
+  if (typeof body !== "string") return { ok: false, message: INVALID };
+  try {
+    await sendAsClient(client, body);
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof ServiceError) return { ok: false, message: e.message };
+    console.error("[Espace client]", e);
+    return { ok: false, message: "Une erreur inattendue est survenue. Réessayez dans un instant." };
+  }
+}
+
+export async function changeMyPasswordAction(_prev: PasswordState, fd: FormData): Promise<PasswordState> {
+  await requireClient();
+  return changeOwnPassword(fd);
+}
+
 export type CancelState = { ok: boolean; message: string; locked?: boolean };
 
 export async function cancelMyBookingAction(bookingId: string): Promise<CancelState> {
@@ -65,7 +85,7 @@ export async function cancelMyBookingAction(bookingId: string): Promise<CancelSt
   if (!isValid(zId, bookingId)) return { ok: false, message: INVALID };
   try {
     const r = await cancelBookingAsClient(client, bookingId);
-    revalidatePath("/espace-client");
+    revalidatePath("/(insights)/espace-client/(espace)", "layout");
     // The coach's dashboard shows the new notification and counters too.
     revalidatePath("/insights", "layout");
     return {
@@ -84,7 +104,7 @@ export async function cancelMyBookingAction(bookingId: string): Promise<CancelSt
 
 export type SignState = { ok: boolean; message: string };
 
-/** The client signs (after reviewing or correcting) the feedback of one of their sessions. */
+/** The client gives and signs the feedback of one of their sessions. */
 export async function signFeedbackAction(input: {
   sessionId: string;
   experience: string;
@@ -95,11 +115,11 @@ export async function signFeedbackAction(input: {
   const data = parsed(feedbackInput, input);
   if (!data) return { ok: false, message: INVALID };
   try {
-    const r = await signSessionFeedback(client, data);
-    revalidatePath("/espace-client");
+    await signSessionFeedback(client, data);
+    revalidatePath("/(insights)/espace-client/(espace)", "layout");
     // Coaches see the signed rating, the averages and any alert.
     revalidatePath("/insights", "layout");
-    return { ok: true, message: r.changed ? "Merci ! Vos corrections sont enregistrées et signées." : "Merci ! Votre retour est signé." };
+    return { ok: true, message: "Merci ! Votre avis est enregistré." };
   } catch (e) {
     if (e instanceof ServiceError) return { ok: false, message: e.message };
     console.error("[Espace client]", e);
@@ -113,7 +133,7 @@ export async function signRecapAsClientAction(packId: string): Promise<SignState
   if (!isValid(zId, packId)) return { ok: false, message: INVALID };
   try {
     await signRecapAsClient(client, packId);
-    revalidatePath("/espace-client");
+    revalidatePath("/(insights)/espace-client/(espace)", "layout");
     revalidatePath("/insights", "layout");
     return { ok: true, message: "Merci ! Votre bilan est signé. Votre coach va le signer à son tour." };
   } catch (e) {

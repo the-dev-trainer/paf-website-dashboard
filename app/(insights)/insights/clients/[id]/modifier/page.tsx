@@ -7,7 +7,7 @@ import { PageHeader, PageSkeleton } from "@/components/insights/ui";
 import { canSeeClient } from "@/lib/insights/auth/access";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { todayISO } from "@/lib/insights/domain/dates";
-import { MAX_PACK_SESSIONS } from "@/lib/insights/domain/packs";
+import { boughtSessions, MAX_PACK_SESSIONS } from "@/lib/insights/domain/packs";
 import { fullName, getClientDetail } from "@/lib/insights/services/queries";
 
 export const metadata: Metadata = { title: "Modifier le client" };
@@ -55,7 +55,7 @@ async function EditClient({ params }: { params: Promise<{ id: string }> }) {
           coachId: client.coachId,
           status: client.status,
           notes: client.notes,
-          totalSessions: pack?.totalSessions ?? MAX_PACK_SESSIONS,
+          totalSessions: pack ? boughtSessions(pack) : MAX_PACK_SESSIONS,
           startDate: pack?.startDate ?? todayISO(),
           expiresAt: pack?.expiresAt ?? "",
           birthDate: client.birthDate ?? "",

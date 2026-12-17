@@ -88,6 +88,11 @@ export const signUpSchema = z.object({
   password: newPassword,
 });
 
+/** Collaborator account: the commitment is checked here too, not only in the browser. */
+export const collaboratorSchema = signUpSchema.extend({
+  commitment: z.literal("on", "Cochez la case pour vous engager."),
+});
+
 /** Online registration to a pack. The price is never read from the form. */
 export const registrationSchema = z.object({
   plan: z.enum(["standard", "gold", "premium"], "Choisissez un pack."),

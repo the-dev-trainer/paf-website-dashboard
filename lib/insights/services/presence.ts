@@ -42,7 +42,13 @@ const PAGES: [RegExp, string][] = [
   [/^\/insights\/connexions/, "Connexions"],
   [/^\/insights\/notifications/, "Notifications"],
   [/^\/insights\/parametres/, "Paramètres"],
+  [/^\/insights\/messages/, "Messages"],
   [/^\/espace-client$/, "Mon espace"],
+  [/^\/espace-client\/messages$/, "Messages"],
+  [/^\/espace-client\/avis$/, "Mes avis"],
+  [/^\/espace-client\/parrainage$/, "Mon parrainage"],
+  [/^\/espace-client\/profil$/, "Mon profil"],
+  [/^\/espace-client\/parametres$/, "Paramètres"],
 ];
 
 /** A page in plain words. The path comes from the browser: only known pages get a name. */
@@ -146,7 +152,8 @@ export async function listConnections(): Promise<{ coaches: Connection[]; client
   const add = (person: string | null, entry: Connection["recent"][number]) => {
     if (person) recent.set(person, [...(recent.get(person) ?? []), entry]);
   };
-  for (const a of activity) add(byClient(a) ? a.clientId : a.coachId, a);
+  // Birthday sessions are added by the system, not by the coach named.
+  for (const a of activity) if (a.type !== "birthday_gift") add(byClient(a) ? a.clientId : a.coachId, a);
   for (const e of events ?? []) add(e.personId, e);
 
   const view = (kind: Presence["kind"], p: Coach | Client): Connection => {

@@ -53,6 +53,9 @@ export const routes = {
   memberLogin: "/mon-programme/connexion",
   /** Online registration to a training pack (Standard, Gold, Premium). */
   register: "/inscription",
+  /** Sign-up of a collaborator, who brings clients with a promo code. */
+  collaborator: "/inscription/collaborateur",
+  collaboratorLogin: "/espace-collaborateur/connexion",
   consultation: (slug: string) => `/consultations/${slug}`,
   programme: (slug: string) => `/cours-en-ligne/${slug}`,
   /** E-books: PDF books bought once (separate from the online programmes). */

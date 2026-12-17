@@ -60,7 +60,10 @@ export type PackStatus = "active" | "archived";
 export type ClientPack = {
   id: ID;
   clientId: ID;
+  /** Offered sessions included. */
   totalSessions: number;
+  /** Sessions offered for a birthday. Absent until the birthdays migration is run. */
+  giftSessions?: number;
   startDate: string;
   expiresAt: string | null;
   status: PackStatus;
@@ -205,7 +208,7 @@ export type UserEvent = {
   createdAt: string;
 };
 
-export type NotificationKind = "pack_warning" | "pack_urgent" | "pack_completed" | "booking_cancelled" | "low_rating" | "recap_to_sign";
+export type NotificationKind = "pack_warning" | "pack_urgent" | "pack_completed" | "booking_cancelled" | "low_rating" | "recap_to_sign" | "feedback_missing";
 
 export type Notification = {
   id: ID;
@@ -216,7 +219,7 @@ export type Notification = {
   total: number;
   /**
    * `${packId}:${remaining}` (one per pack and threshold), `cancel:${bookingId}`
-   * `rating:${sessionId}` or `recap:${packId}`. For `low_rating`, `remaining` holds the
+   * `rating:${sessionId}`, `recap:${packId}` or `feedback:${sessionId}`. For `low_rating`, `remaining` holds the
    * rating out of `total` (10).
    */
   dedupeKey: string;
@@ -238,7 +241,8 @@ export type ActivityType =
   | "client_access_updated"
   | "feedback_signed"
   | "recap_signed"
-  | "coach_updated";
+  | "coach_updated"
+  | "birthday_gift";
 
 export type ActivityEntry = {
   id: ID;

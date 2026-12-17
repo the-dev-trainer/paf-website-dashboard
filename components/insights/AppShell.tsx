@@ -9,8 +9,10 @@ import {
   savePref,
   type InsightsPrefs,
 } from "@/lib/insights/prefs";
+import type { News } from "@/lib/insights/domain/news";
 import type { PresenceMap } from "@/lib/insights/domain/presence";
 import type { Messages } from "@/lib/insights/i18n/translate";
+import { BirthdayPopup } from "./BirthdayPopup";
 import { I18nProvider } from "./i18n";
 import { PresenceProvider } from "./Presence";
 import { Sidebar } from "./Sidebar";
@@ -22,7 +24,7 @@ export function AppShell({
   dateLabel,
   notifications,
   unread,
-  registrations,
+  news,
   isAdmin,
   prefs,
   messages,
@@ -35,7 +37,8 @@ export function AppShell({
   dateLabel: string;
   notifications: TopbarNotification[];
   unread: number;
-  registrations: number;
+  /** Numbers of the sidebar, and birthdays to announce. */
+  news: News;
   /** Saved theme and sidebar state, read from cookies on the server. */
   prefs: InsightsPrefs;
   /** The interface in the chosen language (null: French). */
@@ -78,15 +81,15 @@ export function AppShell({
       className="insights group/insights min-h-svh"
     >
       <I18nProvider locale={prefs.locale} messages={messages}>
-        <PresenceProvider initial={presence}>
+        <PresenceProvider initial={presence} news={news}>
           <Toaster>
             <Sidebar
               unread={unread}
-              registrations={registrations}
               isAdmin={isAdmin}
               mobileOpen={mobileOpen}
               onMobileClose={closeMobile}
             />
+            <BirthdayPopup />
             <div className="min-h-svh transition-[padding] duration-300 ease-out-soft lg:pl-64 group-data-[collapsed=true]/insights:lg:pl-[4.5rem]">
               <Topbar
                 coach={coach}

@@ -2,13 +2,13 @@ import { Labelled, T } from "@/components/insights/i18n";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { IconActivity, IconCalendar, IconChevronRight, IconClients, IconPlus, IconSessions } from "@/components/insights/icons";
+import { IconActivity, IconCalendar, IconGift, IconChevronRight, IconClients, IconPlus, IconSessions } from "@/components/insights/icons";
 import { RatingBadge } from "@/components/insights/clients/SessionFeedback";
 import { Avatar, ButtonLink, EmptyState, PackPill, PageHeader, PageSkeleton, Panel, Pill, ProgressBar } from "@/components/insights/ui";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { formatDayMonth, formatRelative, formatWeekday, todayISO } from "@/lib/insights/domain/dates";
 import { SCORE_EVERY } from "@/lib/insights/domain/feedback";
-import { packLabel } from "@/lib/insights/domain/packs";
+import { boughtSessions, packLabel } from "@/lib/insights/domain/packs";
 import { fullName, getOverview } from "@/lib/insights/services/queries";
 import type { ActivityType } from "@/lib/insights/types";
 
@@ -37,6 +37,7 @@ const ACTIVITY_ICON: Record<ActivityType, React.ReactNode> = {
   feedback_signed: <IconSessions className="h-4 w-4" />,
   recap_signed: <IconActivity className="h-4 w-4" />,
   coach_updated: <IconClients className="h-4 w-4" />,
+  birthday_gift: <IconGift className="h-4 w-4" />,
 };
 
 async function Overview() {
@@ -126,7 +127,7 @@ async function Overview() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{fullName(client)}</span>
                     <span className="block truncate text-xs text-in-muted">
-                      <T>{packLabel(pack.totalSessions)} · signé par le client {pack.recapClientSignedAt ? formatRelative(pack.recapClientSignedAt) : ""}</T>
+                      <T>{packLabel(boughtSessions(pack))} · signé par le client {pack.recapClientSignedAt ? formatRelative(pack.recapClientSignedAt) : ""}</T>
                     </span>
                   </span>
                   <span className="text-[0.8rem] font-medium text-in-accent-text"><T>Signer</T></span>
@@ -164,7 +165,7 @@ async function Overview() {
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{fullName(client)}</span>
                         <span className="block truncate text-xs text-in-muted">
-                          <T>{packLabel(pack!.totalSessions)} · {c?.name}</T>
+                          <T>{packLabel(boughtSessions(pack!))} · {c?.name}</T>
                         </span>
                       </span>
                     </span>
@@ -267,7 +268,7 @@ async function Overview() {
             }
           >
             <ul className="divide-y divide-in-border">
-              {coachRatings.map(({ coach: c, scores, towardsNext, low, toSign }) => (
+              {coachRatings.map(({ coach: c, scores, towardsNext, low, waiting }) => (
                 <li key={c.id} className="flex items-center gap-3.5 px-5 py-3.5">
                   <Avatar name={c.name} size={32} presenceId={c.id} />
                   <span className="min-w-0 flex-1">
@@ -275,7 +276,7 @@ async function Overview() {
                     <span className="block truncate text-xs text-in-muted">
                       <T>{scores[0] ? `Score n° ${scores[0].number} · prochain : ` : "Premier score : "}
                       {towardsNext}/{SCORE_EVERY} avis
-                      {toSign > 0 && ` · ${toSign} à signer`}</T>
+                      {waiting > 0 && ` · ${waiting} avis en attente`}</T>
                       {low > 0 && <span className="text-in-urgent"> <T>· {low} note{low > 1 ? "s" : ""} basse{low > 1 ? "s" : ""}</T></span>}
                     </span>
                   </span>

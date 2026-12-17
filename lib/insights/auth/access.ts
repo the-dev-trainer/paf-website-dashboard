@@ -23,10 +23,10 @@ export const canSeeFeedback = (coach: Coach) => coach.isAdmin;
 
 export const canSeeConsultations = (coach: Coach) => coach.isAdmin;
 
-/** Pack alerts of their own clients; rating alerts are for admins only. */
+/** Pack alerts of their own clients; rating and missing feedback alerts are for admins only. */
 export function canSeeNotification(coach: Coach, n: Pick<Notification, "kind">, client: Pick<Client, "coachId"> | null) {
   if (coach.isAdmin) return true;
-  if (n.kind === "low_rating") return false;
+  if (n.kind === "low_rating" || n.kind === "feedback_missing") return false;
   return !!client && client.coachId === coach.id;
 }
 

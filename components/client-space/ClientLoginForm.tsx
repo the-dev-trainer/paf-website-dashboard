@@ -6,8 +6,15 @@ import { btn, inputCls } from "@/components/insights/ui";
 
 const initial: ClientLoginState = { status: "idle" };
 
-export function ClientLoginForm() {
-  const [state, action, pending] = useActionState(clientSignIn, initial);
+/** Also used for the collaborators, with their own sign-in action. */
+export function ClientLoginForm({
+  signIn = clientSignIn,
+  hint = "Votre coach vous communique vos identifiants.",
+}: {
+  signIn?: (prev: ClientLoginState, fd: FormData) => Promise<ClientLoginState>;
+  hint?: string;
+}) {
+  const [state, action, pending] = useActionState(signIn, initial);
   const [showPassword, setShowPassword] = useState(false);
 
   return (
@@ -53,7 +60,7 @@ export function ClientLoginForm() {
             {showPassword ? "Masquer" : "Afficher"}
           </button>
         </div>
-        <p className="mt-1.5 text-xs text-in-faint">Votre coach vous communique vos identifiants.</p>
+        <p className="mt-1.5 text-xs text-in-faint">{hint}</p>
       </div>
 
       <div aria-live="polite" className="min-h-5">

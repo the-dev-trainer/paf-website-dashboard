@@ -8,15 +8,9 @@ import { btn, inputCls } from "@/components/insights/ui";
 import { formatDate } from "@/lib/insights/domain/dates";
 import { FEEDBACK_TEXT_MAX } from "@/lib/insights/domain/feedback";
 
-export type FeedbackToSign = {
-  id: string;
-  performedOn: string;
-  experience: string;
-  discomfort: string;
-  rating: number;
-};
+export type FeedbackToSign = { id: string; performedOn: string };
 
-/** Sessions whose feedback, entered by the coach, the client still has to review and sign. */
+/** One form per session that waits for the client's feedback. Coaches never fill it in. */
 export function SignFeedback({ sessions }: { sessions: FeedbackToSign[] }) {
   return (
     <ul className="divide-y divide-in-border">
@@ -31,9 +25,9 @@ export function SignFeedback({ sessions }: { sessions: FeedbackToSign[] }) {
 
 function SignOne({ session }: { session: FeedbackToSign }) {
   const toast = useToast();
-  const [experience, setExperience] = useState(session.experience);
-  const [discomfort, setDiscomfort] = useState(session.discomfort);
-  const [rating, setRating] = useState<number | null>(session.rating);
+  const [experience, setExperience] = useState("");
+  const [discomfort, setDiscomfort] = useState("");
+  const [rating, setRating] = useState<number | null>(null);
   const [certified, setCertified] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -61,7 +55,7 @@ function SignOne({ session }: { session: FeedbackToSign }) {
     <div className="px-5 py-5">
       <p className="text-sm font-semibold">Séance du {formatDate(session.performedOn)}</p>
       <p className="mt-0.5 text-xs text-in-muted">
-        Votre coach a noté vos réponses. Vérifiez-les, corrigez-les si besoin, puis signez.
+        Vos réponses sont lues par les administrateurs. Elles nous aident à adapter votre suivi.
       </p>
 
       <label htmlFor={`exp-${id}`} className="mt-4 mb-1.5 block text-[0.8rem] font-medium">
@@ -74,6 +68,7 @@ function SignOne({ session }: { session: FeedbackToSign }) {
         value={experience}
         onChange={(e) => setExperience(e.target.value)}
         disabled={pending}
+        placeholder="Ex. : bonne énergie, exercices bien compris…"
         className={`${inputCls} h-auto py-2.5`}
       />
 
@@ -87,6 +82,7 @@ function SignOne({ session }: { session: FeedbackToSign }) {
         value={discomfort}
         onChange={(e) => setDiscomfort(e.target.value)}
         disabled={pending}
+        placeholder="Ex. : les fentes, le rythme… ou « Rien »"
         className={`${inputCls} h-auto py-2.5`}
       />
 
@@ -102,7 +98,7 @@ function SignOne({ session }: { session: FeedbackToSign }) {
           className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--in-accent)]"
         />
         <span>
-          Je certifie que ces réponses et cette note sont les miennes. Une fois signées, elles ne pourront plus être
+          Je certifie que ces réponses et cette note sont les miennes. Une fois envoyées, elles ne pourront plus être
           modifiées.
         </span>
       </label>
@@ -115,7 +111,7 @@ function SignOne({ session }: { session: FeedbackToSign }) {
 
       <div className="mt-5 flex justify-end">
         <button type="button" onClick={sign} disabled={pending || !complete} className={btn("primary")}>
-          {pending ? "Signature…" : "Signer mon retour"}
+          {pending ? "Envoi…" : "Envoyer mon avis"}
         </button>
       </div>
     </div>

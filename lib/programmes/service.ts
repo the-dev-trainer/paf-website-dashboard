@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { createAccount } from "@/lib/auth/create-account";
 import { getAuthUser } from "@/lib/insights/auth/dal";
 import { assertReferenceFree } from "@/lib/finance/reference";
 import { ServiceError } from "@/lib/insights/services/errors";
@@ -150,42 +151,16 @@ export async function signUpMember(input: SignUpInput) {
   const taken = maybe(await db().from("programme_members").select("id").eq("email", input.email).maybeSingle());
   if (taken) throw new ServiceError("Un compte existe déjà avec cette adresse e-mail : connectez-vous pour continuer.");
 
-  const { data, error } = await db().auth.admin.createUser({
-    email: input.email,
-    password: input.password,
-    email_confirm: true,
-    app_metadata: { role: "member" },
-    user_metadata: { first_name: input.firstName, last_name: input.lastName },
-  });
-  if (error || !data.user) {
-    if (error?.code === "email_exists" || error?.status === 422)
-      throw new ServiceError(
-        "Cette adresse e-mail est déjà utilisée par un autre compte Peak Athletic Force. Utilisez une autre adresse ou contactez-nous.",
-      );
-    if (error?.code === "weak_password") throw new ServiceError("Mot de passe trop faible. Choisissez-en un plus long.");
-    throw new Error(`Supabase: ${error?.message}`);
-  }
-
-  try {
+  await createAccount({ ...input, role: "member" }, async (userId) => {
     const row = check(
       await db()
         .from("programme_members")
-        .insert({
-          user_id: data.user.id,
-          first_name: input.firstName,
-          last_name: input.lastName,
-          email: input.email,
-          phone: input.phone,
-        })
+        .insert({ user_id: userId, first_name: input.firstName, last_name: input.lastName, email: input.email, phone: input.phone })
         .select("*")
         .single(),
     );
     if (input.programmeSlug) await enroll(member(row), input.programmeSlug);
-  } catch (e) {
-    // No half-created account: the visitor can simply try again.
-    await db().auth.admin.deleteUser(data.user.id);
-    throw e;
-  }
+  });
 }
 
 /** Adds the programme to the member's programmes (nothing happens if already there). */

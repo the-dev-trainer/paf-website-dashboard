@@ -8,6 +8,9 @@ export const PACK_SIZES = [12, 10, 8, 6, 4, 1] as const;
 
 export const packLabel = (total: number) => (total === 1 ? "Séance unique" : `Pack ${total} séances`);
 
+/** Size of the pack the client bought, without the sessions offered. */
+export const boughtSessions = (pack: Pick<ClientPack, "totalSessions" | "giftSessions">) => pack.totalSessions - (pack.giftSessions ?? 0);
+
 export type PackLevel = "normal" | "warning" | "urgent" | "completed";
 
 /** 3 and more: normal · 2: warning · 1: urgent · 0: completed. */

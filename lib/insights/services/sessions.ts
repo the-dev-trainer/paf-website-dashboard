@@ -4,8 +4,7 @@ import { formatDate, isISODate, todayISO } from "../domain/dates";
 import { packProgress } from "../domain/packs";
 import type { Coach, Notification } from "../types";
 import { ServiceError } from "./errors";
-import { validateFeedback, type FeedbackInput } from "./feedback";
-import { clientName, notifyLowRating, notifyThresholdCrossing } from "./notifications";
+import { clientName, notifyThresholdCrossing } from "./notifications";
 
 export type RecordResult = {
   completed: number;
@@ -17,7 +16,8 @@ export type RecordResult = {
 };
 
 /**
- * Records one completed session after explicit confirmation.
+ * Records one completed session after explicit confirmation. The rating and
+ * the answers are left empty: only the client gives them, from their space.
  * `requestId` is generated when the confirmation dialog opens; submitting
  * the same id twice records the session only once.
  */
@@ -28,11 +28,9 @@ export async function recordSession(
     packId: string;
     requestId: string;
     performedOn: string;
-    feedback: FeedbackInput;
   },
 ): Promise<RecordResult> {
   if (!input.requestId || input.requestId.length < 8) throw new ServiceError("Demande invalide, rouvrez la confirmation.");
-  const feedback = validateFeedback(input.feedback);
   if (!isISODate(input.performedOn)) throw new ServiceError("Date de séance invalide.");
   if (input.performedOn > todayISO()) throw new ServiceError("Une séance ne peut pas être enregistrée dans le futur.");
 
@@ -54,7 +52,7 @@ export async function recordSession(
     if (input.performedOn < pack.startDate)
       throw new ServiceError(`La séance ne peut pas précéder le début du pack (${formatDate(pack.startDate)}).`);
 
-    const session = await tx.sessions.create({
+    await tx.sessions.create({
       clientId: client.id,
       packId: pack.id,
       coachId: actor.id,
@@ -64,11 +62,10 @@ export async function recordSession(
       voidedAt: null,
       voidReason: null,
       requestId: input.requestId,
-      feedbackExperience: feedback.experience,
-      feedbackDiscomfort: feedback.discomfort,
-      feedbackRating: feedback.rating,
-      feedbackRatingByCoach: feedback.rating,
-      // The client signs later, from their own space.
+      feedbackExperience: null,
+      feedbackDiscomfort: null,
+      feedbackRating: null,
+      feedbackRatingByCoach: null,
       clientSignedAt: null,
       clientChangedFeedback: false,
     });
@@ -79,11 +76,10 @@ export async function recordSession(
       type: "session_recorded",
       clientId: client.id,
       coachId: actor.id,
-      message: `Séance ${completed}/${pack.totalSessions} effectuée par ${clientName(client)} · note saisie : ${feedback.rating}/10, à signer par le client.`,
+      message: `Séance ${completed}/${pack.totalSessions} effectuée par ${clientName(client)}.`,
       createdAt: new Date().toISOString(),
     });
     const notification = await notifyThresholdCrossing(tx, pack, before.remaining, remaining);
-    await notifyLowRating(tx, session);
     return { completed, remaining, total: pack.totalSessions, notification, duplicate: false };
   });
 }

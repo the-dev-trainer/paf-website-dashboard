@@ -5,6 +5,7 @@ import { authCookieOptions } from "@/lib/supabase/env";
 const COACH_LOGIN = "/connexion";
 const CLIENT_LOGIN = "/espace-client/connexion";
 const MEMBER_LOGIN = "/mon-programme/connexion";
+const COLLABORATOR_LOGIN = "/espace-collaborateur/connexion";
 
 /**
  * Refreshes the Supabase session cookie on every protected request, then
@@ -58,11 +59,25 @@ export async function proxy(request: NextRequest) {
     return claims ? response : go(MEMBER_LOGIN);
   }
 
+  if (pathname.startsWith("/espace-collaborateur")) {
+    if (pathname === COLLABORATOR_LOGIN) return role === "collaborator" ? go("/espace-collaborateur") : response;
+    return claims ? response : go(COLLABORATOR_LOGIN);
+  }
+
   if (pathname.startsWith("/insights") && !claims) return go(COACH_LOGIN, { next: pathname + search });
   if (pathname === COACH_LOGIN && role === "coach") return go("/insights");
   return response;
 }
 
 export const config = {
-  matcher: ["/insights/:path*", "/connexion", "/espace-client", "/espace-client/:path*", "/mon-programme", "/mon-programme/:path*"],
+  matcher: [
+    "/insights/:path*",
+    "/connexion",
+    "/espace-client",
+    "/espace-client/:path*",
+    "/mon-programme",
+    "/mon-programme/:path*",
+    "/espace-collaborateur",
+    "/espace-collaborateur/:path*",
+  ],
 };

@@ -1,15 +1,13 @@
 "use client";
 
-import { T, useTr } from "@/components/insights/i18n";
+import { T } from "@/components/insights/i18n";
 import { useRef, useState, useTransition } from "react";
 import { recordSessionAction } from "@/app/(insights)/insights/actions";
 import { formatDate } from "@/lib/insights/domain/dates";
-import { FEEDBACK_TEXT_MAX, LOW_RATING_MAX } from "@/lib/insights/domain/feedback";
 import { Dialog } from "../Dialog";
 import { IconAlert, IconCheck, IconPlus } from "../icons";
 import { btn, inputCls } from "../ui";
 import { useToast } from "../Toaster";
-import { RatingPicker } from "./SessionFeedback";
 
 const localToday = () => {
   const d = new Date();
@@ -18,9 +16,8 @@ const localToday = () => {
 
 /**
  * "Ajouter une séance effectuée": nothing is recorded until the coach
- * confirms in the dialog, after filling in the client's feedback (how the
- * session went, what they were not comfortable with, a rating out of 10). Each opening gets a unique request id, so a
- * double click or a network retry can never count the session twice.
+ * confirms in the dialog. The client gives their feedback later, from their
+ * space. Each opening gets a unique request id, so a double click or a network retry can never count the session twice.
  */
 export function SessionRecorder({
   clientId,
@@ -39,14 +36,10 @@ export function SessionRecorder({
   startDate: string;
   recordedToday: boolean;
 }) {
-  const tr = useTr();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [requestId, setRequestId] = useState("");
   const [date, setDate] = useState("");
-  const [experience, setExperience] = useState("");
-  const [discomfort, setDiscomfort] = useState("");
-  const [rating, setRating] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   // Blocks repeated clicks synchronously, before React re-renders the disabled button.
@@ -57,21 +50,12 @@ export function SessionRecorder({
   const openDialog = () => {
     setRequestId(crypto.randomUUID());
     setDate(today);
-    setExperience("");
-    setDiscomfort("");
-    setRating(null);
     setError(null);
     setOpen(true);
   };
 
-  const feedbackComplete = experience.trim().length >= 2 && discomfort.trim().length >= 2 && rating !== null;
-
   const confirm = () => {
     if (inFlight.current) return;
-    if (!feedbackComplete || rating === null) {
-      setError("Remplissez les trois réponses du client avant de confirmer.");
-      return;
-    }
     inFlight.current = true;
     setError(null);
     startTransition(async () => {
@@ -80,7 +64,6 @@ export function SessionRecorder({
         packId,
         requestId,
         performedOn: date,
-        feedback: { experience, discomfort, rating },
       });
       inFlight.current = false;
       if (!r.ok) {
@@ -89,8 +72,6 @@ export function SessionRecorder({
       }
       setOpen(false);
       toast({ tone: "success", title: r.message ?? "Séance enregistrée.", body: `${clientName} : ${r.remaining} séance${r.remaining === 1 ? "" : "s"} restante${r.remaining === 1 ? "" : "s"}.` });
-      if (!r.duplicate && rating <= LOW_RATING_MAX)
-        toast({ tone: "warning", title: "Note basse", body: `Note de ${rating}/10 : les administrateurs ont été alertés.` });
       if (r.alert) toast({ tone: "warning", title: r.remaining === 0 ? "Pack terminé" : "Fin de pack proche", body: r.alert });
     });
   };
@@ -116,7 +97,6 @@ export function SessionRecorder({
         onClose={() => !pending && setOpen(false)}
         title="Confirmer la séance effectuée"
         description={clientName}
-        wide
       >
         <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-in-border text-center">
           <div className="p-3">
@@ -149,47 +129,9 @@ export function SessionRecorder({
           className={inputCls}
         />
 
-        <fieldset className="mt-6 border-t border-in-border pt-5">
-          <legend className="sr-only"><T>Retour du client</T></legend>
-          <p className="text-sm font-semibold"><T>Retour du client</T></p>
-          <p className="mt-0.5 text-xs text-in-muted">
-            <T>Posez ces questions au client et notez ses réponses. Il les vérifiera et les signera ensuite depuis son espace
-            client : seules les notes signées comptent dans la moyenne du coach.</T>
-          </p>
-
-          <label htmlFor="feedbackExperience" className="mt-4 mb-1.5 block text-[0.8rem] font-medium">
-            <T>Comment s’est passée la séance ?</T>
-          </label>
-          <textarea
-            id="feedbackExperience"
-            rows={3}
-            required
-            maxLength={FEEDBACK_TEXT_MAX}
-            value={experience}
-            onChange={(e) => setExperience(e.target.value)}
-            disabled={pending}
-            placeholder={tr("Ex. : bonne énergie, exercices bien compris…")}
-            className={`${inputCls} h-auto py-2.5`}
-          />
-
-          <label htmlFor="feedbackDiscomfort" className="mt-4 mb-1.5 block text-[0.8rem] font-medium">
-            <T>Avec quoi le client n’a-t-il pas été à l’aise ?</T>
-          </label>
-          <textarea
-            id="feedbackDiscomfort"
-            rows={3}
-            required
-            maxLength={FEEDBACK_TEXT_MAX}
-            value={discomfort}
-            onChange={(e) => setDiscomfort(e.target.value)}
-            disabled={pending}
-            placeholder={tr("Ex. : les fentes, le rythme… ou « Rien »")}
-            className={`${inputCls} h-auto py-2.5`}
-          />
-
-          <p className="mt-4 mb-1.5 text-[0.8rem] font-medium"><T>Quelle note le client donne-t-il au coach ?</T></p>
-          <RatingPicker value={rating} onChange={setRating} disabled={pending} />
-        </fieldset>
+        <p className="mt-4 rounded-lg bg-in-subtle px-3 py-2.5 text-[0.8rem] leading-snug text-in-muted">
+          <T>Le client donnera lui-même sa note et son avis depuis son espace client.</T>
+        </p>
 
         {recordedToday && date === today && (
           <p className="mt-4 flex gap-2.5 rounded-lg bg-in-warn-soft px-3 py-2.5 text-[0.8rem] leading-snug text-in-warn">
@@ -216,7 +158,7 @@ export function SessionRecorder({
           <button type="button" onClick={() => setOpen(false)} disabled={pending} className={btn("secondary")}>
             <T>Annuler</T>
           </button>
-          <button type="button" onClick={confirm} disabled={pending || !date || !feedbackComplete} className={btn("primary")}>
+          <button type="button" onClick={confirm} disabled={pending || !date} className={btn("primary")}>
             <T>{pending ? "Enregistrement…" : "Confirmer la séance"}</T>
           </button>
         </div>

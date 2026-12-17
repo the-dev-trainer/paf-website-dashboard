@@ -1,6 +1,7 @@
 "use client";
 
 import { T, useTr } from "@/components/insights/i18n";
+import type { News } from "@/lib/insights/domain/news";
 import { SIDEBAR_COOKIE, insightsRoot, savePref } from "@/lib/insights/prefs";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -17,24 +18,29 @@ import {
   IconOverview,
   IconBell,
   IconBook,
+  IconMail,
   IconSettings,
+  IconUser,
   IconVideo,
   IconWallet,
 } from "./icons";
+import { useNews } from "./Presence";
 
 /** `admin`: only shown to admins (the pages check it too). */
 const NAV = [
   { href: "/insights", label: "Vue d’ensemble", icon: IconOverview, exact: true },
   { href: "/insights/clients", label: "Clients", icon: IconClients },
+  { href: "/insights/messages", label: "Messages", icon: IconMail, admin: true },
   { href: "/insights/consultations", label: "Consultations", icon: IconCalendar, admin: true },
-  { href: "/insights/inscriptions", label: "Inscriptions", icon: IconEdit, admin: true, badge: "registrations" },
+  { href: "/insights/inscriptions", label: "Inscriptions", icon: IconEdit, admin: true },
   { href: "/insights/budget", label: "Budget", icon: IconWallet, admin: true },
   { href: "/insights/parrainage", label: "Parrainage", icon: IconGift, admin: true },
+  { href: "/insights/collaborateurs", label: "Collaborateurs", icon: IconUser, admin: true },
   { href: "/insights/programmes", label: "Programmes en ligne", icon: IconVideo, admin: true },
   { href: "/insights/ebooks", label: "Validation des E-books", icon: IconBook, admin: true },
   { href: "/insights/coachs", label: "Coachs", icon: IconClients, admin: true },
   { href: "/insights/connexions", label: "Connexions", icon: IconActivity, admin: true },
-  { href: "/insights/notifications", label: "Notifications", icon: IconBell, badge: "unread" },
+  { href: "/insights/notifications", label: "Notifications", icon: IconBell },
   { href: "/insights/parametres", label: "Paramètres", icon: IconSettings },
 ];
 
@@ -54,20 +60,18 @@ const label = "truncate group-data-[collapsed=true]/insights:lg:hidden";
 
 export function Sidebar({
   unread,
-  registrations,
   isAdmin,
   mobileOpen,
   onMobileClose,
 }: {
   unread: number;
-  /** Online registrations waiting for an admin. */
-  registrations: number;
   isAdmin: boolean;
   mobileOpen: boolean;
   onMobileClose: () => void;
 }) {
   const tr = useTr();
   const pathname = usePathname();
+  const { counts } = useNews();
   const [, force] = useState(0);
 
   // Close the mobile drawer on navigation.
@@ -128,7 +132,8 @@ export function Sidebar({
             {NAV.filter((item) => isAdmin || !item.admin).map((item) => {
               const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
               const Icon = item.icon;
-              const waiting = item.badge === "unread" ? unread : item.badge === "registrations" ? registrations : 0;
+              const section = item.href.slice("/insights/".length);
+              const waiting = section === "notifications" ? unread : (counts[section as keyof News["counts"]] ?? 0);
               return (
                 <li key={item.href}>
                   <Link
@@ -146,9 +151,9 @@ export function Sidebar({
                     {waiting > 0 && (
                       <span
                         className="flex h-5 min-w-5 items-center justify-center rounded-full bg-in-side-fg px-1.5 text-[0.68rem] font-semibold text-in-side tabular-nums group-data-[collapsed=true]/insights:lg:absolute group-data-[collapsed=true]/insights:lg:top-1 group-data-[collapsed=true]/insights:lg:right-1.5 group-data-[collapsed=true]/insights:lg:h-4 group-data-[collapsed=true]/insights:lg:min-w-4 group-data-[collapsed=true]/insights:lg:px-1 group-data-[collapsed=true]/insights:lg:text-[0.6rem]"
-                        aria-label={tr(item.badge === "unread" ? `${waiting} non lues` : `${waiting} à traiter`)}
+                        aria-label={tr(section === "notifications" ? `${waiting} non lues` : `${waiting} à voir`)}
                       >
-                        {waiting}
+                        {waiting > 99 ? "99+" : waiting}
                       </span>
                     )}
                   </Link>

@@ -1,84 +1,44 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ReferralCard } from "@/components/client-space/ReferralCard";
-import { SignFeedback } from "@/components/client-space/SignFeedback";
 import { PackRecap } from "@/components/insights/clients/PackRecap";
 import { UpcomingSessions } from "@/components/client-space/UpcomingSessions";
-import { IconAlert, IconCheck, IconLogout } from "@/components/insights/icons";
-import { ClientPresence } from "@/components/insights/Presence";
-import { Toaster } from "@/components/insights/Toaster";
-import { Avatar, btn, PackPill, PageSkeleton, Panel, Pill, ProgressBar } from "@/components/insights/ui";
+import { IconAlert, IconCheck } from "@/components/insights/icons";
+import { Avatar, PackPill, PageSkeleton, Panel, Pill, ProgressBar } from "@/components/insights/ui";
 import { clientReferral } from "@/lib/finance/service";
 import { planLabel } from "@/lib/packs";
 import { site } from "@/lib/site";
 import { requireClient } from "@/lib/insights/auth/dal";
 import { formatDate, monthsBetween, todayISO } from "@/lib/insights/domain/dates";
+import { boughtSessions } from "@/lib/insights/domain/packs";
 import { getClientSpace } from "@/lib/insights/services/queries";
-import { clientSignOut } from "./actions";
 
 export const metadata: Metadata = { title: "Mon espace" };
 
 // Private, per-request page.
 export const instant = false;
 
-const MARK = {
-  maskImage: "url(/images/logo/paf-mark.png)",
-  WebkitMaskImage: "url(/images/logo/paf-mark.png)",
-  maskSize: "contain",
-  WebkitMaskSize: "contain",
-  maskRepeat: "no-repeat",
-  WebkitMaskRepeat: "no-repeat",
-} as React.CSSProperties;
-
 export default function ClientSpacePage() {
   return (
-    <Toaster>
-      <div className="min-h-svh bg-in-bg">
-        <Suspense
-          fallback={
-            <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-              <PageSkeleton rows={6} />
-            </div>
-          }
-        >
-          <ClientSpace />
-        </Suspense>
-      </div>
-    </Toaster>
+    <Suspense fallback={<PageSkeleton rows={6} />}>
+      <ClientSpace />
+    </Suspense>
   );
 }
 
 async function ClientSpace() {
   const me = await requireClient();
-  const [data, referral] = await Promise.all([getClientSpace(me.id), clientReferral(me.id)]);
+  const [data, referral] = await Promise.all([getClientSpace(me.id), clientReferral(me)]);
   if (!data) notFound();
-  const { client, coach, pack, progress, expired, sessions, upcoming, cancelled, cancellations, toSign, recaps, memberSince } = data;
+  const { client, coach, pack, progress, expired, sessions, upcoming, cancelled, cancellations, recaps, memberSince } = data;
   const recapsToSign = recaps.filter((r) => r.status === "client");
   const signedRecaps = recaps.filter((r) => r.status === "coach" || r.status === "done");
   const today = todayISO();
   const months = monthsBetween(memberSince, today);
 
   return (
-    <>
-      <ClientPresence />
-      <header className="border-b border-in-border bg-in-surface">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-3">
-            <span aria-hidden="true" className="block h-6 w-7 bg-in-accent" style={MARK} />
-            <span className="text-sm font-semibold">Mon espace</span>
-          </Link>
-          <form action={clientSignOut}>
-            <button type="submit" className={btn("ghost", "sm")}>
-              <IconLogout className="h-4 w-4" />
-              Se déconnecter
-            </button>
-          </form>
-        </div>
-      </header>
-
-      <main id="contenu" className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:py-10">
+    <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-[1.6rem] leading-tight font-semibold tracking-[-0.015em]">Bonjour {client.firstName}</h1>
@@ -147,16 +107,6 @@ async function ClientSpace() {
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="min-w-0 space-y-6">
-            {/* Feedback to sign */}
-            {toSign.length > 0 && (
-              <Panel
-                title="Votre avis sur vos séances"
-                action={<Pill tone="warn">{toSign.length} à signer</Pill>}
-              >
-                <SignFeedback sessions={toSign} />
-              </Panel>
-            )}
-
             {/* End-of-pack recap to sign */}
             {recapsToSign.map((r) => (
               <section key={r.packId} id={`bilan-${r.packId}`} className="rounded-xl border border-in-accent/40 bg-in-surface p-5 sm:p-6">
@@ -173,8 +123,9 @@ async function ClientSpace() {
               <section className="rounded-xl border border-in-border bg-in-surface">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-in-border px-5 py-3.5">
                   <div className="flex items-center gap-3">
-                    <h2 className="text-sm font-semibold">{planLabel(pack.plan ?? null, pack.totalSessions)}</h2>
+                    <h2 className="text-sm font-semibold">{planLabel(pack.plan ?? null, boughtSessions(pack))}</h2>
                     <PackPill level={progress.level} />
+                    {!!pack.giftSessions && <Pill tone="ok">{`dont ${pack.giftSessions} offerte${pack.giftSessions > 1 ? "s" : ""}`}</Pill>}
                     {expired && <Pill tone="urgent">Expiré</Pill>}
                   </div>
                   <p className="text-xs text-in-muted">
@@ -261,7 +212,7 @@ async function ClientSpace() {
           </div>
 
           <aside className="space-y-6">
-            {referral?.enabled && <ReferralCard referral={referral} link={`${site.url}/inscription?code=${referral.code}`} />}
+            {referral && <ReferralCard referral={referral} link={`${site.url}/inscription?code=${referral.code}`} />}
             <Panel title="Séances effectuées">
               {sessions.length === 0 ? (
                 <p className="px-5 py-4 text-sm text-in-muted">Aucune séance pour le moment.</p>
@@ -311,7 +262,6 @@ async function ClientSpace() {
             )}
           </aside>
         </div>
-      </main>
-    </>
+    </div>
   );
 }

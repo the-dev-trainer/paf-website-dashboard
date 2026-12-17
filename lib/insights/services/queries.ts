@@ -2,9 +2,10 @@ import "server-only";
 import { canSeeClient, canSeeConsultations, canSeeFeedback, canSeeNotification } from "../auth/access";
 import { repo } from "../data";
 import { todayISO } from "../domain/dates";
-import { averageRating, coachScores, LOW_RATING_MAX } from "../domain/feedback";
+import { averageRating, awaitsFeedback, coachScores, LOW_RATING_MAX } from "../domain/feedback";
 import { isExpired, packProgress, type PackProgress } from "../domain/packs";
 import { byDateTime, cancellationAllowance, isUpcoming } from "../domain/bookings";
+import { alertMissingFeedback } from "./news";
 import { buildRecap, canSignAsCoach, listClientRecaps } from "./recaps";
 import type { ActivityEntry, Client, ClientPack, Coach, Consultation, Notification, TrainingSession } from "../types";
 
@@ -136,16 +137,14 @@ export async function getClientDetail(id: string) {
   const access = { hasAccount: !!client.userId, active: !!client.userId && client.portalActive };
   const recaps = await listClientRecaps(id);
   // Client's ratings of the coach, over all their counted sessions (every pack).
-  // Only ratings the client signed count; the others wait for their signature.
-  const withFeedback = sessions.filter((s) => s.status === "completed" && s.feedbackRating !== null);
-  const signed = withFeedback
-    .filter((s) => s.clientSignedAt)
+  const signed = sessions
+    .filter((s) => s.status === "completed" && s.clientSignedAt)
     .sort((a, b) => b.performedOn.localeCompare(a.performedOn) || b.recordedAt.localeCompare(a.recordedAt));
   const ratings = {
     average: averageRating(signed.map((s) => s.feedbackRating)),
     count: signed.length,
     latest: signed[0]?.feedbackRating ?? null,
-    pending: withFeedback.length - signed.length,
+    pending: sessions.filter((s) => awaitsFeedback(s, packs.find((p) => p.id === s.packId))).length,
   };
   return {
     ...summary,
@@ -161,6 +160,12 @@ export async function getClientDetail(id: string) {
     ratings,
     recaps,
   };
+}
+
+/** How many sessions still wait for this client's feedback. */
+export async function countFeedbackToGive(clientId: string) {
+  const [packs, sessions] = await Promise.all([repo.packs.listByClient(clientId), repo.sessions.list({ clientId })]);
+  return sessions.filter((s) => awaitsFeedback(s, packs.find((p) => p.id === s.packId))).length;
 }
 
 /** Everything the client space shows, for the signed-in client only. */
@@ -187,17 +192,16 @@ export async function getClientSpace(clientId: string) {
     progress: pack ? packProgress(pack, sessions) : null,
     expired: pack ? isExpired(pack, today) : false,
     sessions: done.map((s) => ({ id: s.id, performedOn: s.performedOn, signed: !!s.clientSignedAt })),
-    // Feedback entered by the coach that the client still has to sign (every pack).
-    toSign: sessions
-      .filter((s) => s.status === "completed" && s.feedbackRating !== null && !s.clientSignedAt)
-      .sort((a, b) => a.performedOn.localeCompare(b.performedOn))
-      .map((s) => ({
-        id: s.id,
-        performedOn: s.performedOn,
-        experience: s.feedbackExperience ?? "",
-        discomfort: s.feedbackDiscomfort ?? "",
-        rating: s.feedbackRating as number,
-      })),
+    // Sessions of every pack that wait for the client's feedback, oldest first.
+    toGive: sessions
+      .filter((s) => awaitsFeedback(s, packs.find((p) => p.id === s.packId)))
+      .sort((a, b) => a.performedOn.localeCompare(b.performedOn) || a.recordedAt.localeCompare(b.recordedAt))
+      .map((s) => ({ id: s.id, performedOn: s.performedOn })),
+    // Feedback already given, newest first.
+    given: sessions
+      .filter((s) => s.status === "completed" && s.clientSignedAt && s.feedbackRating !== null)
+      .sort((a, b) => b.performedOn.localeCompare(a.performedOn) || b.recordedAt.localeCompare(a.recordedAt))
+      .map((s) => ({ id: s.id, performedOn: s.performedOn, rating: s.feedbackRating!, experience: s.feedbackExperience, discomfort: s.feedbackDiscomfort })),
     upcoming: bookings.filter((b) => isUpcoming(b, today)).sort(byDateTime),
     cancelled: bookings
       .filter((b) => b.status === "cancelled")
@@ -217,6 +221,8 @@ export type NotificationView = Notification & { clientName: string };
 
 /** The notifications `viewer` may see: see `canSeeNotification`. */
 export async function listNotifications(viewer: Coach): Promise<NotificationView[]> {
+  // First, and here: the layout and the page read the list at the same time, and share the answer.
+  await alertMissingFeedback();
   const [notifications, clients] = await Promise.all([repo.notifications.list(), repo.clients.list()]);
   return notifications
     .filter((n) => canSeeNotification(viewer, n, clients.find((c) => c.id === n.clientId) ?? null))
@@ -242,15 +248,15 @@ export async function listConsultations(): Promise<ConsultationView[]> {
 
 /**
  * Clients' ratings of each coach, from the sessions the coach recorded. Only
- * ratings signed by the client count, so a coach cannot rate themselves. The
+ * the client gives and signs a rating, so a coach cannot rate themselves. The
  * score comes out every ten signed ratings: see `coachScores`.
  */
-function rateCoaches(coaches: Coach[], sessions: TrainingSession[]) {
-  const rated = sessions.filter((s) => s.status === "completed" && s.feedbackRating !== null);
+function rateCoaches(coaches: Coach[], sessions: TrainingSession[], packs: ClientPack[]) {
+  const packOf = new Map(packs.map((p) => [p.id, p]));
   return coaches
     .map((coach) => {
-      const mine = rated.filter((s) => s.coachId === coach.id);
-      const signed = mine.flatMap((s) => (s.clientSignedAt ? [{ id: s.id, rating: s.feedbackRating as number, signedAt: s.clientSignedAt }] : []));
+      const mine = sessions.filter((s) => s.coachId === coach.id && s.status === "completed");
+      const signed = mine.flatMap((s) => (s.clientSignedAt && s.feedbackRating !== null ? [{ id: s.id, rating: s.feedbackRating, signedAt: s.clientSignedAt }] : []));
       const { scores, pending: towardsNext } = coachScores(signed);
       return {
         coach,
@@ -259,7 +265,7 @@ function rateCoaches(coaches: Coach[], sessions: TrainingSession[]) {
         towardsNext,
         count: signed.length,
         low: signed.filter((r) => r.rating <= LOW_RATING_MAX).length,
-        toSign: mine.length - signed.length,
+        waiting: mine.filter((s) => awaitsFeedback(s, packOf.get(s.packId))).length,
       };
     })
     .filter((r) => r.coach.active || r.count > 0);
@@ -267,8 +273,8 @@ function rateCoaches(coaches: Coach[], sessions: TrainingSession[]) {
 
 /** Every coach's scores (admins only). */
 export async function listCoachScores() {
-  const [coaches, sessions] = await Promise.all([repo.coaches.list(), repo.sessions.list()]);
-  return rateCoaches(coaches, sessions);
+  const [coaches, sessions, packs] = await Promise.all([repo.coaches.list(), repo.sessions.list(), repo.packs.list()]);
+  return rateCoaches(coaches, sessions, packs);
 }
 
 /** What the overview shows to `viewer`: everything for an admin, their own clients otherwise. */
@@ -312,7 +318,7 @@ export async function getOverview(viewer: Coach) {
     upcoming: upcoming.slice(0, 5),
     activity: activity as ActivityEntry[],
     // Ratings are for admins only.
-    coachRatings: admin ? rateCoaches(coaches, sessions) : null,
+    coachRatings: admin ? rateCoaches(coaches, sessions, packs) : null,
     recapsToSign,
   };
 }

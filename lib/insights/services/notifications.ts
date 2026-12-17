@@ -78,6 +78,11 @@ export function notificationMessage(
         title: "Note basse",
         body: `${name} a noté sa séance ${n.remaining}/${n.total}. Lisez son retour et prenez le temps d’en discuter ensemble.`,
       };
+    case "feedback_missing":
+      return {
+        title: "Avis manquants",
+        body: `${name} n’a pas donné son avis sur ses 2 dernières séances. Pensez à lui en parler.`,
+      };
     case "recap_to_sign":
       return {
         title: "Bilan à signer",

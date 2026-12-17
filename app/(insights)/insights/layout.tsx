@@ -3,9 +3,9 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/insights/AppShell";
 import type { TopbarNotification } from "@/components/insights/Topbar";
 import { PageSkeleton, Skeleton } from "@/components/insights/ui";
-import { registrationsToHandle } from "@/lib/finance/service";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { formatDateLong, formatRelative } from "@/lib/insights/domain/dates";
+import { newsFor } from "@/lib/insights/services/news";
 import { notificationMessage } from "@/lib/insights/services/notifications";
 import { listNotifications } from "@/lib/insights/services/queries";
 import { presenceFor } from "@/lib/insights/services/presence";
@@ -27,10 +27,10 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const coach = await requireCoach();
   const jar = await cookies();
   const prefs = readPrefs((name) => jar.get(name)?.value);
-  const [all, presence, registrations] = await Promise.all([
+  const [all, presence, news] = await Promise.all([
     listNotifications(coach),
     presenceFor(coach),
-    coach.isAdmin ? registrationsToHandle() : 0,
+    newsFor(coach),
   ]);
   const unread = all.filter((n) => !n.readAt).length;
   const latest: TopbarNotification[] = [...all.filter((n) => !n.readAt), ...all.filter((n) => n.readAt)]
@@ -45,7 +45,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
           ? "warn"
           : n.kind === "pack_urgent" || n.kind === "low_rating"
             ? "urgent"
-            : n.kind === "recap_to_sign"
+            : n.kind === "recap_to_sign" || n.kind === "feedback_missing"
               ? "warn"
               : "done",
     }));
@@ -56,7 +56,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       dateLabel={formatDateLong(new Date())}
       notifications={latest}
       unread={unread}
-      registrations={registrations}
+      news={news}
       isAdmin={coach.isAdmin}
       prefs={prefs}
       messages={messagesFor(prefs.locale)}

@@ -27,6 +27,7 @@ function pageTitle(path: string): string {
   if (/^\/insights\/clients\/[^/]+\/modifier$/.test(path)) return "Modifier le client";
   if (path.startsWith("/insights/clients/")) return "Fiche client";
   if (path.startsWith("/insights/clients")) return "Clients";
+  if (path.startsWith("/insights/messages")) return "Messages";
   if (path.startsWith("/insights/consultations")) return "Consultations";
   if (path.startsWith("/insights/coachs")) return "Coachs";
   if (path.startsWith("/insights/connexions")) return "Connexions";

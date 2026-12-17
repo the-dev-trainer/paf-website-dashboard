@@ -30,7 +30,7 @@ export default function RegistrationPage({ searchParams }: PageProps<"/inscripti
   );
 }
 
-/** A client's link carries their code: /inscription?code=PAF-XXXXX. */
+/** The link of a client or a collaborator carries their code: /inscription?code=PAF-XXXXX. */
 async function Form({ searchParams }: Pick<PageProps<"/inscription">, "searchParams">) {
   const { code, pack } = await searchParams;
   return (

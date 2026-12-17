@@ -24,6 +24,7 @@ const DOT: Record<NotificationKind, string> = {
   booking_cancelled: "bg-in-accent",
   low_rating: "bg-in-urgent",
   recap_to_sign: "bg-in-accent",
+  feedback_missing: "bg-in-warn",
 };
 
 /** Alerts about how many sessions are left: the only ones where `remaining` counts sessions. */
@@ -49,7 +50,7 @@ async function Notifications({ searchParams }: { searchParams: PageProps<"/insig
     <>
       <PageHeader
         title="Notifications"
-        description="Alertes de fin de pack : 2 séances restantes, dernière séance et pack terminé."
+        description="Fins de pack, annulations, bilans à signer, notes basses et avis manquants."
         actions={
           unread > 0 ? (
             <form action={markAllNotificationsReadAction}>
@@ -86,7 +87,7 @@ async function Notifications({ searchParams }: { searchParams: PageProps<"/insig
           <EmptyState
             icon={<IconBell />}
             title={onlyUnread ? "Tout est lu" : "Aucune notification"}
-            text="Une alerte apparaît lorsqu’un client atteint 2 séances restantes, sa dernière séance ou la fin de son pack."
+            text="Les alertes sur vos clients apparaîtront ici."
           />
         ) : (
           <ul className="divide-y divide-in-border">

@@ -18,6 +18,7 @@ import { Avatar, ButtonLink, PackPill, PageHeader, PageSkeleton, Panel, Pill, Pr
 import { PackRecap } from "@/components/insights/clients/PackRecap";
 import { TRANSACTION_STATUS } from "@/lib/finance/model";
 import { clientPayments, codeSummaries } from "@/lib/finance/service";
+import { boughtSessions } from "@/lib/insights/domain/packs";
 import { planLabel } from "@/lib/packs";
 import { formatPrice } from "@/lib/site";
 import { canSeeClient, canSeeConsultations, canSeeFeedback } from "@/lib/insights/auth/access";
@@ -102,6 +103,12 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
               <IconEdit className="h-4 w-4" />
               <T>Modifier la fiche</T>
             </ButtonLink>
+            {viewer.isAdmin && access.active && (
+              <ButtonLink href={`/insights/messages?client=${client.id}`} variant="secondary">
+                <IconMail className="h-4 w-4" />
+                <T>Message</T>
+              </ButtonLink>
+            )}
             {checkings && client.status === "active" && (
               <CheckingButton clientId={client.id} inProgress={checkings.inProgress} due={checkings.due} />
             )}
@@ -116,8 +123,9 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
             <section className="rounded-xl border border-in-border bg-in-surface">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-in-border px-5 py-3.5">
                 <div className="flex items-center gap-3">
-                  <h2 className="text-sm font-semibold"><T>{planLabel(pack.plan ?? null, pack.totalSessions)}</T></h2>
+                  <h2 className="text-sm font-semibold"><T>{planLabel(pack.plan ?? null, boughtSessions(pack))}</T></h2>
                   <PackPill level={progress.level} />
+                  {!!pack.giftSessions && <Pill tone="ok"><T>{`dont ${pack.giftSessions} offerte${pack.giftSessions > 1 ? "s" : ""}`}</T></Pill>}
                   {expired && <Pill tone="urgent"><T>Expiré</T></Pill>}
                 </div>
                 <p className="text-xs text-in-muted">
@@ -271,7 +279,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
                 {archivedPacks.map(({ pack: p, progress: pr }) => (
                   <li key={p.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
                     <span>
-                      <span className="font-medium"><T>{planLabel(p.plan ?? null, p.totalSessions)}</T></span>
+                      <span className="font-medium"><T>{planLabel(p.plan ?? null, boughtSessions(p))}</T></span>
                       <span className="ml-2 text-xs text-in-muted"><T>depuis le {formatDate(p.startDate)}</T></span>
                     </span>
                     <span className="text-xs text-in-muted tabular-nums">
@@ -363,7 +371,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
               {ratings.average === null ? (
                 <p className="px-5 py-4 text-sm text-in-muted">
                   <T>Aucune note signée pour l’instant.
-                  {ratings.pending > 0 && ` ${ratings.pending} en attente de signature du client.`}</T>
+                  {ratings.pending > 0 && ` ${ratings.pending} avis en attente.`}</T>
                 </p>
               ) : (
                 <dl className="divide-y divide-in-border text-sm">
@@ -387,7 +395,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
                   </div>
                   {ratings.pending > 0 && (
                     <div className="flex justify-between gap-3 px-5 py-3">
-                      <dt className="text-in-muted"><T>En attente de signature</T></dt>
+                      <dt className="text-in-muted"><T>Avis en attente</T></dt>
                       <dd className="tabular-nums text-in-warn">{ratings.pending}</dd>
                     </div>
                   )}
@@ -480,9 +488,9 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-/** Only what the history shows; feedback and ratings only for those allowed to see them. */
+/** Only what the history shows; feedback once the client signed it, and only for those allowed to see it. */
 function sessionView(s: TrainingSession, showFeedback: boolean): SessionView {
-  const hasFeedback = s.feedbackRating !== null || !!s.feedbackExperience || !!s.feedbackDiscomfort;
+  const shown = showFeedback && !!s.clientSignedAt;
   return {
     id: s.id,
     performedOn: s.performedOn,
@@ -492,10 +500,9 @@ function sessionView(s: TrainingSession, showFeedback: boolean): SessionView {
     voidReason: s.voidReason,
     clientSignedAt: s.clientSignedAt,
     clientChangedFeedback: s.clientChangedFeedback,
-    feedbackExperience: showFeedback ? s.feedbackExperience : null,
-    feedbackDiscomfort: showFeedback ? s.feedbackDiscomfort : null,
-    feedbackRating: showFeedback ? s.feedbackRating : null,
-    feedbackRatingByCoach: showFeedback ? s.feedbackRatingByCoach : null,
-    hasFeedback,
+    feedbackExperience: shown ? s.feedbackExperience : null,
+    feedbackDiscomfort: shown ? s.feedbackDiscomfort : null,
+    feedbackRating: shown ? s.feedbackRating : null,
+    feedbackRatingByCoach: shown ? s.feedbackRatingByCoach : null,
   };
 }
