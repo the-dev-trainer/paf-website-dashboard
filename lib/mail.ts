@@ -22,6 +22,8 @@ export const pafInbox = () => process.env.GMAIL_USER?.trim() ?? "";
 
 export type Mail = {
   to: string;
+  /** Sender name shown to the recipient (the address is always the PAF Gmail). */
+  fromName?: string;
   subject: string;
   /** Plain text body. Paragraphs separated by blank lines. */
   text: string;
@@ -43,7 +45,7 @@ function toHtml(text: string) {
 export async function sendMail(mail: Mail) {
   const { transport, user } = gmail();
   await transport.sendMail({
-    from: { name: "Peak Athletic Force", address: user },
+    from: { name: mail.fromName ?? "Peak Athletic Force", address: user },
     to: mail.to,
     subject: mail.subject,
     text: mail.text,

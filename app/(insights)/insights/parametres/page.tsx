@@ -35,7 +35,7 @@ async function AccountSettings() {
       <Panel title="Profil">
         <div className="flex flex-col gap-6 p-5 sm:flex-row">
           <div className="flex shrink-0 flex-col items-center gap-2 sm:w-36">
-            <Avatar name={coach.name} src={coach.avatar} size={72} />
+            <Avatar name={coach.name} src={coach.avatar} size={72} presenceId={coach.id} />
             <p className="text-center text-xs text-in-faint">Photo issue du site Peak Athletic Force</p>
           </div>
           <div className="flex-1">

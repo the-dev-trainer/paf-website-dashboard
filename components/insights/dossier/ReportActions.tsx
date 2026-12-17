@@ -81,7 +81,7 @@ export function ReportActions({
         open={open}
         onClose={() => setOpen(false)}
         title="Envoyer le compte rendu"
-        description="Le compte rendu part en pièce jointe PDF depuis l’adresse Gmail de Peak Athletic Force."
+        description="Le compte rendu part en pièce jointe PDF, au nom du Docteur Aroua, depuis l’adresse Gmail de Peak Athletic Force."
       >
         <form onSubmit={send} className="space-y-4">
           <div>

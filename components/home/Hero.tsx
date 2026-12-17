@@ -25,7 +25,7 @@ export function Hero() {
             <span className="text-purple">Force</span>
           </h1>
           <p className="rise mt-6 max-w-md text-base leading-relaxed text-white/75 sm:text-[1.05rem]" style={delay(220)}>
-            Consultations santé, coaching et programmes en ligne avec Coach Aroua et Coach Alioune.
+            Consultations santé, coaching et programmes en ligne avec Docteur Aroua et Coach Alioune.
             On part de là où vous en êtes, et on avance ensemble.
           </p>
           <div className="rise mt-8 flex flex-col gap-3 sm:flex-row" style={delay(300)}>

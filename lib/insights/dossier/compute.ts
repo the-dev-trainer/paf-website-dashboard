@@ -12,9 +12,9 @@ export type ComputeContext = {
   kind: DossierKind;
   /** Consultation date, `YYYY-MM-DD`. */
   date: string;
-  /** From the client's dossier médical (M0), for a monthly point. */
+  /** From the client's dossier médical (M0), for a monthly point or a checking. */
   base?: { naissance?: string; sexe?: string; taille?: number };
-  /** Indicators of the previous point (or of M0), for a monthly point. */
+  /** Indicators of the previous point (or of M0), for a monthly point or a checking. */
   previous?: Indicators | null;
 };
 
@@ -41,7 +41,7 @@ export function num(a: Answers, key: string): number | null {
 export const fmt = (n: number, digits = 1) =>
   new Intl.NumberFormat("fr-FR", { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(n);
 
-/** Field keys that hold the same measure in both forms. */
+/** Field keys that hold the same measure in each form ("": not asked). */
 const KEYS = {
   dossier: {
     poids: "c2.poids",
@@ -75,11 +75,34 @@ const KEYS = {
     isi: "s4.isi",
     pss: "s4.pss",
   },
+  checking: {
+    poids: "k3.poids",
+    taille: "k3.taille",
+    ventre: "k3.ventre",
+    hanches: "k3.hanches",
+    mg: "k3.mg_pct",
+    fc: "k3.fc",
+    p0: "k4.p0",
+    p1: "k4.p1",
+    p2: "k4.p2",
+    planche: "k4.planche",
+    energie: "k5.energie",
+    fss: "",
+    isi: "",
+    pss: "",
+  },
 } as const;
 
-const sexOf = (a: Answers, ctx: ComputeContext) => (ctx.kind === "dossier" ? str(a, "a1.sexe") : (ctx.base?.sexe ?? ""));
-const birthOf = (a: Answers, ctx: ComputeContext) => (ctx.kind === "dossier" ? str(a, "a1.naissance") : (ctx.base?.naissance ?? ""));
-const tailleOf = (a: Answers, ctx: ComputeContext) => (ctx.kind === "dossier" ? num(a, KEYS.dossier.taille) : (ctx.base?.taille ?? null));
+const IDENTITY = {
+  dossier: { sexe: "a1.sexe", naissance: "a1.naissance" },
+  suivi: { sexe: "", naissance: "" },
+  checking: { sexe: "k1.sexe", naissance: "k1.naissance" },
+} as const;
+
+/** The form's own answer first, then the client's dossier médical. */
+const sexOf = (a: Answers, ctx: ComputeContext) => str(a, IDENTITY[ctx.kind].sexe) || (ctx.base?.sexe ?? "");
+const birthOf = (a: Answers, ctx: ComputeContext) => str(a, IDENTITY[ctx.kind].naissance) || (ctx.base?.naissance ?? "");
+const tailleOf = (a: Answers, ctx: ComputeContext) => num(a, KEYS[ctx.kind].taille) ?? ctx.base?.taille ?? null;
 
 export function ageAt(birth: string, on: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || !/^\d{4}-\d{2}-\d{2}/.test(on)) return null;
@@ -260,7 +283,7 @@ export function compute(name: string, a: Answers, ctx: ComputeContext): Computed
     }
 
     case "tension": {
-      const t1 = parseTension(str(a, "c1.ta"));
+      const t1 = parseTension(str(a, ctx.kind === "checking" ? "k3.ta" : "c1.ta"));
       const t2 = parseTension(str(a, "c1.ta2"));
       if (!t1) return null;
       const t = t2 ? { sys: Math.round((t1.sys + t2.sys) / 2), dia: Math.round((t1.dia + t2.dia) / 2) } : t1;

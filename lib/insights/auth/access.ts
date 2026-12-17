@@ -8,7 +8,7 @@ import { requireCoach } from "./dal";
 /**
  * Who sees what in the coach dashboard.
  *
- * Admins (Coach Alioune, Coach Aroua) see every client, the consultations,
+ * Admins (Coach Alioune, Docteur Aroua) see every client, the consultations,
  * the clients' ratings and feedback, and manage the other coaches.
  * Other coaches only see the clients assigned to them. They never see the
  * consultations, and never the ratings or feedback, except in the

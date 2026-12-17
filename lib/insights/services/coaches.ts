@@ -8,7 +8,7 @@ import { ServiceError } from "./errors";
 
 /**
  * Coach accounts, managed by admins. A new coach is never an admin: the two
- * admins (Coach Alioune, Coach Aroua) are set in the database.
+ * admins (Coach Alioune, Docteur Aroua) are set in the database.
  */
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

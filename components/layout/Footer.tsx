@@ -84,7 +84,7 @@ export function Footer() {
                 Suivez la salle au quotidien.
               </h3>
               <p className="mt-3 max-w-sm text-sm leading-relaxed text-ink/70">
-                Séances, coulisses et conseils en vidéo avec Coach Aroua et Coach Alioune.
+                Séances, coulisses et conseils en vidéo avec Docteur Aroua et Coach Alioune.
               </p>
             </div>
             <ul className="flex flex-wrap gap-2.5">
@@ -104,7 +104,7 @@ export function Footer() {
               <Logo />
             </Link>
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-fog">
-              Coaching sportif et santé avec Coach Aroua et Coach Alioune. Calisthenics, renforcement,
+              Coaching sportif et santé avec Docteur Aroua et Coach Alioune. Calisthenics, renforcement,
               mobilité et nutrition.
             </p>
           </div>

@@ -6,6 +6,7 @@ import { assertAdmin, clientForCoach } from "@/lib/insights/auth/access";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { repo } from "@/lib/insights/data";
 import { isISODate, toISODate } from "@/lib/insights/domain/dates";
+import { startChecking } from "@/lib/insights/services/checkings";
 import { openDossier } from "@/lib/insights/services/dossiers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MAX_PACK_SESSIONS } from "@/lib/insights/domain/packs";
@@ -324,6 +325,21 @@ export async function startConsultationAction(_prev: FormState, fd: FormData): P
       message: `La consultation est créée, mais le formulaire n’a pas pu s’ouvrir : ${toMessage(e)} Ouvrez-le depuis la liste.`,
     };
   }
+  redirect(`/insights/consultations/${id}/dossier`);
+}
+
+/** "Faire le checking": opens the client's checking form, started now or already in progress. */
+export async function startCheckingAction(clientId: string): Promise<FormState> {
+  const coach = await requireCoach();
+  if (!coach.isAdmin) return { message: "Action réservée aux administrateurs." };
+  if (!isValid(zId, clientId)) return { message: INVALID };
+  let id: string;
+  try {
+    id = await startChecking(coach, await clientForCoach(coach, clientId));
+  } catch (e) {
+    return { message: toMessage(e) };
+  }
+  invalidate();
   redirect(`/insights/consultations/${id}/dossier`);
 }
 

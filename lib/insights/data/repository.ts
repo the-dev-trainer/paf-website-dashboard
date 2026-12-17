@@ -8,7 +8,9 @@ import type {
   ConsultationDossier,
   ID,
   Notification,
+  Presence,
   TrainingSession,
+  UserEvent,
 } from "../types";
 
 type New<T> = Omit<T, "id">;
@@ -81,6 +83,18 @@ export interface InsightsRepository {
   activity: {
     list(filter?: { clientId?: ID; limit?: number }): Promise<ActivityEntry[]>;
     create(data: New<ActivityEntry>): Promise<ActivityEntry>;
+  };
+  presence: {
+    list(): Promise<Presence[]>;
+    get(id: ID): Promise<Presence | null>;
+    /** Creates the row, or changes only the given columns. */
+    save(data: Pick<Presence, "id" | "kind"> & Partial<Presence>): Promise<void>;
+  };
+  events: {
+    /** Newest first. */
+    list(limit: number): Promise<UserEvent[]>;
+    create(data: New<UserEvent>): Promise<UserEvent>;
+    deleteBefore(isoTimestamp: string): Promise<void>;
   };
   /**
    * Groups the operations of one business action. With Supabase the steps

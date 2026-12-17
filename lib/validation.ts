@@ -20,6 +20,9 @@ export const zReference = z.string().trim().regex(/^[A-Za-z0-9 ._:/-]{4,60}$/);
 /** Amount in FCFA. */
 export const zAmount = z.number().int().min(0).max(100_000_000);
 
+/** Signal of an open page: see lib/insights/services/presence.ts. */
+export const beatSchema = z.object({ active: z.boolean(), path: z.string().max(200) });
+
 /** True if `value` matches: guards the arguments of a Server Action. */
 export const isValid = (schema: z.ZodType, value: unknown) => schema.safeParse(value).success;
 

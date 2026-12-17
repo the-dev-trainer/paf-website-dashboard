@@ -20,7 +20,7 @@ export type Coach = {
   /** Public path of the profile picture, if any. */
   avatar: string | null;
   /**
-   * Admins (Coach Alioune, Coach Aroua) see everything and manage coaches.
+   * Admins (Coach Alioune, Docteur Aroua) see everything and manage coaches.
    * Other coaches only see their own clients, never the consultations nor
    * the clients' ratings and feedback (except in the recaps they sign).
    */
@@ -158,7 +158,7 @@ export type ConsultationDossier = {
   id: ID;
   consultationId: ID;
   clientId: ID | null;
-  kind: "dossier" | "suivi";
+  kind: "dossier" | "suivi" | "checking";
   /** Field key -> answer: see lib/insights/dossier/schema.ts. */
   answers: Record<string, string | string[]>;
   status: DossierStatus;
@@ -171,6 +171,28 @@ export type ConsultationDossier = {
   createdBy: ID | null;
   createdAt: string;
   updatedAt: string;
+};
+
+/** Coach or client currently (or last) connected: see lib/insights/domain/presence.ts. */
+export type Presence = {
+  /** The coach's or client's id. */
+  id: ID;
+  kind: "coach" | "client";
+  /** Last page opened, in plain words. */
+  page: string | null;
+  lastSeenAt: string;
+  lastActiveAt: string;
+  signedOutAt: string | null;
+};
+
+/** Sign-in, sign-out or page opened. */
+export type UserEvent = {
+  id: ID;
+  personId: ID;
+  kind: Presence["kind"];
+  type: "login" | "logout" | "page";
+  message: string;
+  createdAt: string;
 };
 
 export type NotificationKind = "pack_warning" | "pack_urgent" | "pack_completed" | "booking_cancelled" | "low_rating" | "recap_to_sign";

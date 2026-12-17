@@ -9,6 +9,8 @@ import {
   savePref,
   type InsightsPrefs,
 } from "@/lib/insights/prefs";
+import type { PresenceMap } from "@/lib/insights/domain/presence";
+import { PresenceProvider } from "./Presence";
 import { Sidebar } from "./Sidebar";
 import { Toaster } from "./Toaster";
 import { Topbar, type TopbarCoach, type TopbarNotification } from "./Topbar";
@@ -20,6 +22,7 @@ export function AppShell({
   unread,
   isAdmin,
   prefs,
+  presence,
   children,
 }: {
   coach: TopbarCoach;
@@ -30,6 +33,8 @@ export function AppShell({
   unread: number;
   /** Saved theme and sidebar state, read from cookies on the server. */
   prefs: InsightsPrefs;
+  /** Who is connected, as this coach may see it. */
+  presence: PresenceMap | null;
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -64,29 +69,31 @@ export function AppShell({
       data-collapsed={prefs.collapsed ? "true" : undefined}
       className="insights group/insights min-h-svh"
     >
-      <Toaster>
-        <Sidebar
-          unread={unread}
-          isAdmin={isAdmin}
-          mobileOpen={mobileOpen}
-          onMobileClose={closeMobile}
-        />
-        <div className="min-h-svh transition-[padding] duration-300 ease-out-soft lg:pl-64 group-data-[collapsed=true]/insights:lg:pl-[4.5rem]">
-          <Topbar
-            coach={coach}
-            dateLabel={dateLabel}
-            notifications={notifications}
+      <PresenceProvider initial={presence}>
+        <Toaster>
+          <Sidebar
             unread={unread}
-            onMenu={() => setMobileOpen(true)}
+            isAdmin={isAdmin}
+            mobileOpen={mobileOpen}
+            onMobileClose={closeMobile}
           />
-          <main
-            id="contenu"
-            className="mx-auto w-full max-w-[84rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
-          >
-            {children}
-          </main>
-        </div>
-      </Toaster>
+          <div className="min-h-svh transition-[padding] duration-300 ease-out-soft lg:pl-64 group-data-[collapsed=true]/insights:lg:pl-[4.5rem]">
+            <Topbar
+              coach={coach}
+              dateLabel={dateLabel}
+              notifications={notifications}
+              unread={unread}
+              onMenu={() => setMobileOpen(true)}
+            />
+            <main
+              id="contenu"
+              className="mx-auto w-full max-w-[84rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+            >
+              {children}
+            </main>
+          </div>
+        </Toaster>
+      </PresenceProvider>
     </div>
   );
 }

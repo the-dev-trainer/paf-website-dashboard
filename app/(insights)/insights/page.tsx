@@ -6,6 +6,7 @@ import { RatingBadge } from "@/components/insights/clients/SessionFeedback";
 import { Avatar, ButtonLink, EmptyState, PackPill, PageHeader, PageSkeleton, Panel, Pill, ProgressBar } from "@/components/insights/ui";
 import { requireCoach } from "@/lib/insights/auth/dal";
 import { formatDayMonth, formatRelative, formatWeekday, todayISO } from "@/lib/insights/domain/dates";
+import { SCORE_EVERY } from "@/lib/insights/domain/feedback";
 import { packLabel } from "@/lib/insights/domain/packs";
 import { fullName, getOverview } from "@/lib/insights/services/queries";
 import type { ActivityType } from "@/lib/insights/types";
@@ -120,7 +121,7 @@ async function Overview() {
                   href={`/insights/clients/${client.id}#bilan-${pack.id}`}
                   className="flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-in-subtle"
                 >
-                  <Avatar name={fullName(client)} size={32} />
+                  <Avatar name={fullName(client)} size={32} presenceId={client.id} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{fullName(client)}</span>
                     <span className="block truncate text-xs text-in-muted">
@@ -158,7 +159,7 @@ async function Overview() {
                     className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3.5 transition-colors hover:bg-in-subtle sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]"
                   >
                     <span className="flex min-w-0 items-center gap-3">
-                      <Avatar name={fullName(client)} size={32} />
+                      <Avatar name={fullName(client)} size={32} presenceId={client.id} />
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{fullName(client)}</span>
                         <span className="block truncate text-xs text-in-muted">
@@ -256,25 +257,33 @@ async function Overview() {
 
         {/* Clients' ratings of each coach (admins only) */}
         {coachRatings && (
-          <Panel title="Note des coachs">
+          <Panel
+            title="Score des coachs"
+            action={
+              <Link href="/insights/coachs#scores" className="text-[0.8rem] font-medium text-in-accent-text hover:underline">
+                Détail
+              </Link>
+            }
+          >
             <ul className="divide-y divide-in-border">
-              {coachRatings.map(({ coach: c, average, count, low, pending }) => (
+              {coachRatings.map(({ coach: c, scores, towardsNext, low, toSign }) => (
                 <li key={c.id} className="flex items-center gap-3.5 px-5 py-3.5">
-                  <Avatar name={c.name} size={32} />
+                  <Avatar name={c.name} size={32} presenceId={c.id} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{c.name}</span>
                     <span className="block truncate text-xs text-in-muted">
-                      {count === 0 ? "Aucune note signée" : `${count} note${count > 1 ? "s" : ""} signée${count > 1 ? "s" : ""}`}
-                      {pending > 0 && ` · ${pending} à signer`}
+                      {scores[0] ? `Score n° ${scores[0].number} · prochain : ` : "Premier score : "}
+                      {towardsNext}/{SCORE_EVERY} avis
+                      {toSign > 0 && ` · ${toSign} à signer`}
                       {low > 0 && <span className="text-in-urgent"> · {low} note{low > 1 ? "s" : ""} basse{low > 1 ? "s" : ""}</span>}
                     </span>
                   </span>
-                  {average !== null && <RatingBadge rating={average} withLabel={false} />}
+                  {scores[0] && <RatingBadge rating={scores[0].average} withLabel={false} />}
                 </li>
               ))}
             </ul>
             <p className="border-t border-in-border px-5 py-2.5 text-[0.7rem] text-in-faint">
-              Moyenne des notes signées par les clients dans leur espace · 1–5 pas satisfait · 6–8 correct · 9–10 très satisfait
+              Moyenne des {SCORE_EVERY} derniers avis signés, recalculée tous les {SCORE_EVERY} avis · 1–5 pas satisfait · 6–8 correct · 9–10 très satisfait
             </p>
           </Panel>
         )}

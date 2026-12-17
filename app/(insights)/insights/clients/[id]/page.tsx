@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { renewPackAction } from "@/app/(insights)/insights/actions";
 import { ClientAccess } from "@/components/insights/clients/ClientAccess";
+import { CheckingButton } from "@/components/insights/clients/CheckingButton";
 import { PlannedSessions } from "@/components/insights/clients/PlannedSessions";
 import { RenewPack } from "@/components/insights/clients/RenewPack";
 import type { TrainingSession } from "@/lib/insights/types";
@@ -14,8 +15,9 @@ import { FlashToast } from "@/components/insights/FlashToast";
 import { IconAlert, IconCheck, IconEdit, IconMail, IconPhone } from "@/components/insights/icons";
 import { Avatar, ButtonLink, PackPill, PageHeader, PageSkeleton, Panel, Pill, ProgressBar } from "@/components/insights/ui";
 import { PackRecap } from "@/components/insights/clients/PackRecap";
-import { canSeeClient, canSeeFeedback } from "@/lib/insights/auth/access";
+import { canSeeClient, canSeeConsultations, canSeeFeedback } from "@/lib/insights/auth/access";
 import { requireCoach } from "@/lib/insights/auth/dal";
+import { checkingOverview } from "@/lib/insights/services/checkings";
 import { canSignAsCoach } from "@/lib/insights/services/recaps";
 import { formatDate, formatRelative, todayISO } from "@/lib/insights/domain/dates";
 import { packLabel } from "@/lib/insights/domain/packs";
@@ -57,7 +59,10 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
     ratings,
     recaps,
     coaches,
+    memberSince,
   } = detail;
+  // Consultations, checkings included, are for admins only.
+  const checkings = canSeeConsultations(viewer) ? await checkingOverview(client.id, memberSince) : null;
   const activity = visibleActivity(viewer, allActivity);
   const coachName = (coachId: string | null) =>
     coaches.find((c) => c.id === (coachId ?? client.coachId))?.name ?? "coach";
@@ -71,8 +76,8 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
       <PageHeader
         back={{ href: "/insights/clients", label: "Clients" }}
         title={
-          <span className="flex items-center gap-3">
-            <Avatar name={name} size={40} />
+          <span className="flex items-center gap-3 p-0.5">
+            <Avatar name={name} size={40} presenceId={client.id} />
             <span className="truncate">{name}</span>
           </span>
         }
@@ -83,10 +88,15 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
           </span>
         }
         actions={
-          <ButtonLink href={`/insights/clients/${client.id}/modifier`} variant="secondary">
-            <IconEdit className="h-4 w-4" />
-            Modifier la fiche
-          </ButtonLink>
+          <>
+            <ButtonLink href={`/insights/clients/${client.id}/modifier`} variant="secondary">
+              <IconEdit className="h-4 w-4" />
+              Modifier la fiche
+            </ButtonLink>
+            {checkings && client.status === "active" && (
+              <CheckingButton clientId={client.id} inProgress={checkings.inProgress} due={checkings.due} />
+            )}
+          </>
         }
       />
 
@@ -274,6 +284,30 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
             clientActive={client.status === "active"}
           />
 
+          {checkings && (
+            <Panel
+              title="Checkings (tous les 3 mois)"
+              action={checkings.due && client.status === "active" ? <Pill tone="warn">À faire</Pill> : undefined}
+            >
+              <p className="px-5 py-3 text-sm text-in-muted">
+                {checkings.inProgress ? "Un checking est en cours. " : ""}
+                {checkings.due ? "À faire depuis le" : "Prochain checking le"} {formatDate(checkings.nextOn)}
+              </p>
+              {checkings.done.length > 0 && (
+                <ul className="divide-y divide-in-border border-t border-in-border">
+                  {checkings.done.map((c) => (
+                    <li key={c.consultationId} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm">
+                      <Link href={`/insights/consultations/${c.consultationId}/compte-rendu`} className="font-medium hover:underline">
+                        {formatDate(c.date)}
+                      </Link>
+                      <span className="text-xs text-in-muted">{c.sentAt ? "Envoyé au client" : "Pas encore envoyé"}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )}
+
           {showFeedback && (
             <Panel title="Note du coach">
               {ratings.average === null ? (
@@ -338,7 +372,7 @@ async function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
               </div>
               <div className="flex justify-between gap-3 px-5 py-3">
                 <dt className="text-in-muted">Client depuis</dt>
-                <dd>{formatDate(client.createdAt.slice(0, 10))}</dd>
+                <dd>{formatDate(memberSince)}</dd>
               </div>
             </dl>
           </Panel>

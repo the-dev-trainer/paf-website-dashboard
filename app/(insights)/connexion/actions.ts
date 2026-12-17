@@ -2,8 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { wrongDoorMessage } from "@/lib/auth/account-kind";
-import { coachForUser } from "@/lib/insights/auth/dal";
+import { coachForUser, getAuthUser } from "@/lib/insights/auth/dal";
 import { setRole } from "@/lib/insights/auth/roles";
+import { recordSignOut } from "@/lib/insights/services/presence";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loginSchema } from "@/lib/validation";
 import { allow, allowIp, TOO_MANY } from "@/lib/security/rate-limit";
@@ -46,6 +47,9 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
 }
 
 export async function signOut() {
+  const user = await getAuthUser();
+  const coach = user && (await coachForUser(user));
+  if (coach) await recordSignOut({ id: coach.id, kind: "coach" });
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
   redirect("/connexion");

@@ -126,7 +126,7 @@ function Chart({ block }: { block: Extract<Block, { t: "chart" }> }) {
   const W = 487;
   const H = 150;
   const pad = { l: 30, r: 10, t: 10, b: 10 };
-  const months = ["M0", "M1", "M2", "M3", "M4", "M5", "M6"];
+  const months = block.dated ? block.points.map((p) => p.label) : ["M0", "M1", "M2", "M3", "M4", "M5", "M6"];
   const values = block.points.map((p) => p.value).filter((v): v is number => v !== null);
   if (block.target !== null) values.push(block.target);
   if (!values.length) return null;
@@ -134,10 +134,10 @@ function Chart({ block }: { block: Extract<Block, { t: "chart" }> }) {
   let hi = Math.max(...values);
   if (hi - lo < 4) [lo, hi] = [lo - 2, hi + 2];
   [lo, hi] = [Math.floor(lo - (hi - lo) * 0.1), Math.ceil(hi + (hi - lo) * 0.1)];
-  const x = (i: number) => pad.l + (i * (W - pad.l - pad.r)) / (months.length - 1);
+  const x = (i: number) => pad.l + (i * (W - pad.l - pad.r)) / Math.max(1, months.length - 1);
   const y = (v: number) => pad.t + ((hi - v) * (H - pad.t - pad.b)) / (hi - lo);
   const pts = block.points
-    .map((p) => ({ i: months.indexOf(p.label), v: p.value }))
+    .map((p, i) => ({ i: block.dated ? i : months.indexOf(p.label), v: p.value }))
     .filter((p): p is { i: number; v: number } => p.i >= 0 && p.v !== null);
   const ticks = [lo, Math.round((lo + hi) / 2), hi];
   return (
@@ -164,7 +164,7 @@ function Chart({ block }: { block: Extract<Block, { t: "chart" }> }) {
       </View>
       <View style={{ flexDirection: "row", width: W }}>
         {months.map((m, i) => (
-          <Text key={m} style={{ position: "absolute", left: x(i) - 7, fontSize: 7.5, color: C.deep, fontFamily: "Helvetica-Bold" }}>
+          <Text key={i} style={{ position: "absolute", ...(block.dated ? { left: x(i) - 30, width: 40, textAlign: "right" } : { left: x(i) - 7 }), fontSize: 7.5, color: C.deep, fontFamily: "Helvetica-Bold" }}>
             {m}
           </Text>
         ))}
@@ -300,6 +300,9 @@ function chunks(blocks: Block[]): Block[][] {
   return out;
 }
 
+/** Boxes and short lists stay in one piece, with the section band above them. */
+const unbreakable = (b: Block) => b.t === "box" || ((b.t === "data" || b.t === "list") && b.items.length <= 8);
+
 let logo: Buffer | null = null;
 async function loadLogo() {
   try {
@@ -363,7 +366,7 @@ function ReportDocument({ report, logo }: { report: Report; logo: Buffer | null 
         {report.sections.map((section, i) => (
           <View key={i}>
             {chunks(section.blocks).map((chunk, j) => (
-              <View key={j} wrap={chunk.length === 1 && chunk[0].t !== "box" ? undefined : false}>
+              <View key={j} wrap={chunk.length === 1 && !unbreakable(chunk[0]) ? undefined : false}>
                 {j === 0 && <Text style={s.band}>{clean(section.title)}</Text>}
                 {chunk.map((b, k) => (
                   <BlockView key={k} block={b} />

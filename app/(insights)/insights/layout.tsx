@@ -7,6 +7,7 @@ import { requireCoach } from "@/lib/insights/auth/dal";
 import { formatDateLong, formatRelative } from "@/lib/insights/domain/dates";
 import { notificationMessage } from "@/lib/insights/services/notifications";
 import { listNotifications } from "@/lib/insights/services/queries";
+import { presenceFor } from "@/lib/insights/services/presence";
 import { readPrefs } from "@/lib/insights/prefs";
 
 // Private, per-request area: no static shell to validate.
@@ -24,7 +25,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const coach = await requireCoach();
   const jar = await cookies();
   const prefs = readPrefs((name) => jar.get(name)?.value);
-  const all = await listNotifications(coach);
+  const [all, presence] = await Promise.all([listNotifications(coach), presenceFor(coach)]);
   const unread = all.filter((n) => !n.readAt).length;
   const latest: TopbarNotification[] = [...all.filter((n) => !n.readAt), ...all.filter((n) => n.readAt)]
     .slice(0, 6)
@@ -45,12 +46,14 @@ async function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <AppShell
-      coach={{ name: coach.name, title: coach.title, email: coach.email, avatar: coach.avatar }}
+      coach={{ id: coach.id, name: coach.name, title: coach.title, email: coach.email, avatar: coach.avatar }}
       dateLabel={formatDateLong(new Date())}
       notifications={latest}
       unread={unread}
       isAdmin={coach.isAdmin}
       prefs={prefs}
+      // Loading this page is itself a sign of presence.
+      presence={presence && { ...presence, [coach.id]: "online" }}
     >
       {children}
     </AppShell>

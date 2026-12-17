@@ -18,7 +18,7 @@ export type TopbarNotification = {
   tone: "warn" | "urgent" | "done";
 };
 
-export type TopbarCoach = { name: string; title: string; email: string | null; avatar: string | null };
+export type TopbarCoach = { id: string; name: string; title: string; email: string | null; avatar: string | null };
 
 function pageTitle(path: string): string {
   if (path === "/insights") return "Vue d’ensemble";
@@ -27,6 +27,8 @@ function pageTitle(path: string): string {
   if (path.startsWith("/insights/clients/")) return "Fiche client";
   if (path.startsWith("/insights/clients")) return "Clients";
   if (path.startsWith("/insights/consultations")) return "Consultations";
+  if (path.startsWith("/insights/coachs")) return "Coachs";
+  if (path.startsWith("/insights/connexions")) return "Connexions";
   if (path.startsWith("/insights/notifications")) return "Notifications";
   if (path.startsWith("/insights/parametres")) return "Paramètres";
   return "PAF Insights";
@@ -147,7 +149,7 @@ export function Topbar({
             aria-haspopup="true"
             className="flex items-center gap-2.5 rounded-lg py-1 pr-2 pl-1 transition-colors hover:bg-in-subtle"
           >
-            <Avatar name={coach.name} src={coach.avatar} size={34} />
+            <Avatar name={coach.name} src={coach.avatar} size={34} presenceId={coach.id} />
             <span className="hidden text-left leading-tight sm:block">
               <span className="block text-[0.8rem] font-semibold">{coach.name}</span>
               <span className="block text-[0.7rem] text-in-muted">Connecté</span>
@@ -158,7 +160,7 @@ export function Topbar({
           {open === "profile" && (
             <div className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-in-border bg-in-surface shadow-[0_24px_60px_-24px_rgb(10_10_20/0.45)]">
               <div className="flex items-center gap-3 border-b border-in-border px-4 py-3.5">
-                <Avatar name={coach.name} src={coach.avatar} size={38} />
+                <Avatar name={coach.name} src={coach.avatar} size={38} presenceId={coach.id} />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{coach.name}</p>
                   <p className="truncate text-xs text-in-muted">{coach.email ?? coach.title}</p>

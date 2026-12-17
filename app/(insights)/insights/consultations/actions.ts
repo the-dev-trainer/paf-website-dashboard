@@ -8,7 +8,7 @@ import { INVALID, isValid, zId } from "@/lib/validation";
 
 /**
  * The consultation dossier and its compte rendu. Consultations are for admins
- * only (Coach Alioune, Coach Aroua): every action checks it again.
+ * only (Coach Alioune, Docteur Aroua): every action checks it again.
  */
 
 export type DossierResult = { ok: boolean; message?: string; savedAt?: string };

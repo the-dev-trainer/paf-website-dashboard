@@ -44,7 +44,9 @@ async function Dossier({ params }: { params: Promise<{ id: string }> }) {
         <Panel bodyClassName="p-6">
           <p className="text-sm font-semibold">Le dossier n’est pas encore commencé.</p>
           <p className="mt-1 max-w-xl text-sm text-in-muted">
-            {kind === "suivi"
+            {kind === "checking"
+              ? "Le checking reprend le dossier médical, le point précédent et les séances des 3 derniers mois pour calculer l’évolution."
+              : kind === "suivi"
               ? "Le point du mois reprend les mesures M0 du dossier médical et le point précédent pour calculer l’évolution."
               : "Le dossier suit la fiche PAF : identification, anamnèse, examen, biologie, synthèse et plan d’action."}{" "}
             {sectionsFor(kind).length} sections, enregistrées au fur et à mesure.

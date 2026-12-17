@@ -121,7 +121,7 @@ async function ClientsTable({ searchParams }: { searchParams: PageProps<"/insigh
                       href={`/insights/clients/${client.id}`}
                       className="flex items-center gap-3 after:absolute after:inset-0"
                     >
-                      <Avatar name={fullName(client)} size={34} />
+                      <Avatar name={fullName(client)} size={34} presenceId={client.id} />
                       <span className="min-w-0">
                         <span className="block font-medium">{fullName(client)}</span>
                         <span className="block text-xs text-in-muted">{coach?.name ?? "Sans coach"}</span>

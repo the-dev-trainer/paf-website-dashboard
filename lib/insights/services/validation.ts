@@ -1,3 +1,4 @@
+import { CHECKING_TYPE } from "../dossier/checking";
 import { isISODate } from "../domain/dates";
 import { MAX_PACK_SESSIONS } from "../domain/packs";
 
@@ -71,6 +72,7 @@ export const CONSULTATION_TYPES = [
   "Consultation nutritionnelle",
   "Consultation diastasis",
   "Bilan de suivi",
+  CHECKING_TYPE,
 ] as const;
 
 export function parseConsultationForm(

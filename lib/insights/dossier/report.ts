@@ -53,7 +53,7 @@ export type Block =
   /** warn: yellow ⚠ box · key: pink advice box · info: lavender box · alert: red box. */
   | { t: "box"; tone: "warn" | "key" | "info" | "alert"; text: string; title?: string }
   | { t: "table"; head: string[]; rows: string[][]; widths?: number[] }
-  | { t: "chart"; title: string; unit: string; points: { label: string; value: number | null }[]; target: number | null };
+  | { t: "chart"; title: string; unit: string; points: { label: string; value: number | null }[]; target: number | null; /** Points named by date: no "M1, M2…" slots ahead. */ dated?: boolean };
 
 export type ReportSection = { title: string; blocks: Block[] };
 
@@ -90,7 +90,7 @@ export type ReportInput = {
   consultationType: string;
   author: string;
   history?: History;
-  /** For a monthly point: the civility and name from the dossier médical. */
+  /** For a monthly point or a checking: the civility and name from the dossier médical. */
   baseAnswers?: Answers;
 };
 
@@ -1010,6 +1010,158 @@ function suiviSections(a: Answers, ctx: ComputeContext, history: History | undef
 }
 
 /* ------------------------------------------------------------------ */
+/* Checking trimestriel                                                */
+/* ------------------------------------------------------------------ */
+
+function checkingSections(a: Answers, ctx: ComputeContext, history: History | undefined): ReportSection[] {
+  const now = indicators(a, ctx);
+  const rows = INDICATOR_LABELS.map((i) => {
+    const values = [history?.depart?.[i.key], history?.previous?.[i.key], now[i.key]];
+    return { i, values, evo: evolution(now[i.key], history?.previous?.[i.key], i.lowerIsBetter) };
+  }).filter((r) => r.values[2] !== null);
+
+  const computed = (name: "imc" | "whtr" | "whr" | "tension", label: string): DataLine[] => {
+    const c = compute(name, a, ctx);
+    if (!c) return [];
+    if (name === "tension") return [{ label, value: `${str(a, "k3.ta")} mmHg`, note: cap(c.text), tone: c.tone }];
+    const [value, ...note] = c.text.split(" · ");
+    return [{ label, value, note: cap(note.join(" · ")), tone: c.tone }];
+  };
+  const tension = computed("tension", "Tension artérielle");
+  const variation = compute("variation", a, ctx);
+  const mesures: DataLine[] = [
+    ...data(a, [["Poids", "k3.poids", "kg"]]).map((d) => (variation ? { ...d, note: variation.text.split(" depuis")[0], tone: variation.tone } : d)),
+    ...computed("imc", "IMC"),
+    ...computed("whtr", "WHtR"),
+    ...computed("whr", "WHR"),
+    ...data(a, [
+      ["Masse grasse", "k3.mg_pct", "%"],
+      ["Masse maigre", "k3.mm_kg", "kg"],
+      ["Tour de poitrine", "k3.poitrine", "cm"],
+      ["Tour de ventre", "k3.ventre", "cm"],
+      ["Tour de hanches", "k3.hanches", "cm"],
+      ["Cuisses (gauche · droite)", "k3.cuisse", "cm"],
+      ["Bras (gauche · droite)", "k3.bras", "cm"],
+    ]),
+    ...(tension.length ? tension : data(a, [["Tension artérielle", "k3.ta", "mmHg"]])),
+    ...data(a, [
+      ["FC au repos", "k3.fc", "bpm"],
+      ["Saturation O2", "k3.spo2", "%"],
+    ]),
+  ];
+  const ird = compute("ird", a, ctx);
+  const tests: DataLine[] = [
+    ...(ird
+      ? [{ label: "Ruffier-Dickson", value: `P0 ${str(a, "k4.p0")} · P1 ${str(a, "k4.p1")} · P2 ${str(a, "k4.p2")} bpm`, note: `IRD ${ird.text.replace(" · ", ", ")}`, tone: ird.tone }]
+      : []),
+    ...data(a, [
+      ["Planche", "k4.planche", "secondes"],
+      ["Sorensen", "k4.sorensen", "secondes"],
+      ["Push-up", "k4.pushup", "répétitions"],
+      ["Squats en 1 minute", "k4.squats", "répétitions"],
+      ["Qualité du squat", "k4.technique"],
+      ["Mobilité", "k4.mobilite"],
+    ]),
+  ];
+  const outOf10 = (label: string, key: string, note?: string): DataLine[] =>
+    str(a, key) ? [{ label, value: `${str(a, key)}/10`, note: note || undefined }] : [];
+  const realisees = num(a, "k5.realisees");
+  const prevues = num(a, "k5.prevues");
+  const vie: DataLine[] = [
+    ...(realisees !== null && prevues
+      ? [
+          {
+            label: "Séances réalisées",
+            value: `${fmt(realisees, 0)} sur ${fmt(prevues, 0)}`,
+            note: `${Math.round((realisees / prevues) * 100)} %`,
+            tone: (realisees / prevues >= 0.8 ? "ok" : "warn") as Tone,
+          },
+        ]
+      : data(a, [["Séances réalisées", "k5.realisees"]])),
+    ...data(a, [
+      ["Marche", "k5.marche", "min par jour"],
+      ["Eau", "k5.eau", "litres par jour"],
+    ]),
+    ...outOf10("Énergie", "k5.energie"),
+    ...outOf10("Qualité du sommeil", "k5.sommeil", str(a, "k5.sommeil_h") && `${str(a, "k5.sommeil_h")} h par nuit`),
+    ...(str(a, "k5.sommeil") ? [] : data(a, [["Sommeil", "k5.sommeil_h", "h par nuit"]])),
+    ...outOf10("Stress", "k5.stress"),
+    ...outOf10("Respect du plan alimentaire", "k5.alimentation"),
+  ];
+  const alertes = list(a, "k2.alertes").filter((x) => x !== "Aucun");
+  const atteinte = str(a, "k6.atteinte");
+
+  const unless = (key: string, ...add: Parameters<typeof blocks>) => (sectionState(a, key) === "skipped" ? [] : blocks(...add));
+  return [
+    {
+      title: "Votre évolution",
+      blocks: unless(
+        "K3",
+        rows.length > 0 && {
+          t: "table",
+          head: ["Indicateur", "Départ", "Précédent", "Aujourd’hui", "Évolution"],
+          widths: [32, 16, 16, 18, 18],
+          rows: rows.map((r) => [r.i.label, ...r.values.map((v) => showIndicator(v, r.i.digits, r.i.unit)), r.evo]),
+        },
+        history && history.points.filter((p) => p.value !== null).length > 1 && {
+          t: "chart",
+          title: "Votre courbe de poids",
+          unit: "kg",
+          points: history.points,
+          target: null,
+          dated: true,
+        },
+      ),
+    },
+    {
+      title: "Bilan de vos 3 mois",
+      blocks: unless(
+        "K6",
+        atteinte && atteinte !== "Pas d’objectif fixé" && { t: "box", tone: atteinte === "Atteints" ? "key" : "info", text: `Objectifs fixés : ${lower(atteinte)}.` },
+        group("Objectifs fixés pour ces 3 mois", { t: "list", items: lines(str(a, "k1.objectifs")) }),
+        group("Vos progrès", { t: "list", items: lines(str(a, "k6.progres")) }),
+        group("Difficultés rencontrées", { t: "list", items: lines(str(a, "k6.difficultes")) }),
+        group("Votre ressenti", paragraphs(str(a, "k6.ressenti")).map((p): Block => ({ t: "p", text: p }))),
+      ),
+    },
+    {
+      title: "Votre santé depuis le dernier point",
+      blocks: unless(
+        "K2",
+        { t: "list", items: choices(a, "k2.evenements").map(cap) },
+        paragraphs(str(a, "k2.details")).map((p): Block => ({ t: "p", text: p })),
+        { t: "data", items: outOf10("Douleur (EVA)", "k2.eva", cap(str(a, "k2.eva_zone"))) },
+        alertes.length > 0 && { t: "box", tone: "alert", title: "Signes d’alerte rapportés", text: `${joinFr(alertes)}.` },
+        group("Traitements et compléments en cours", { t: "list", items: lines(str(a, "k2.traitements")) }),
+        group("Examens faits depuis", { t: "list", items: lines(str(a, "k2.examens")) }),
+      ),
+    },
+    { title: "Mesures du jour", blocks: unless("K3", { t: "data", items: mesures }) },
+    { title: "Tests physiques", blocks: unless("K4", { t: "data", items: tests }) },
+    {
+      title: "Mode de vie & assiduité",
+      blocks: unless("K5", { t: "data", items: vie }, paragraphs(str(a, "k5.habitudes")).map((p): Block => ({ t: "p", text: p }))),
+    },
+    {
+      title: "Votre plan des 3 prochains mois",
+      blocks: unless(
+        "K7",
+        str(a, "k7.apte") === "Non" && { t: "box", tone: "warn", text: "Activité physique à suspendre jusqu’à nouvel avis de l’équipe médicale." },
+        group("Décision", { t: "list", items: choices(a, "k7.decision").map(cap) }),
+        group("Vos objectifs", keyBoxes(str(a, "k7.objectifs"))),
+        group("Entraînement", { t: "list", items: lines(str(a, "k7.entrainement")) }),
+        group("Nutrition", { t: "list", items: lines(str(a, "k7.nutrition")) }),
+        group("Consignes et points de vigilance", { t: "list", items: lines(str(a, "k7.consignes")) }),
+      ),
+    },
+    {
+      title: "Prochain checking",
+      blocks: blocks(str(a, "k1.prochain") && { t: "data", items: [{ label: "Rendez-vous conseillé", value: formatDate(str(a, "k1.prochain")) }] }),
+    },
+  ].filter((s) => s.blocks.length);
+}
+
+/* ------------------------------------------------------------------ */
 /* Entry point                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -1037,6 +1189,30 @@ export function buildReport(input: ReportInput): Report {
         ...(str(a, "s1.contexte") ? [`Contexte du mois : ${lower(str(a, "s1.contexte"))}.`] : []),
       ],
       sections: suiviSections(a, ctx, input.history),
+      closing,
+      signatures,
+      author: input.author,
+    };
+  }
+
+  if (kind === "checking") {
+    const base = input.baseAnswers ?? {};
+    const civ = civility({ "a1.sexe": str(a, "k1.sexe"), ...base });
+    const last = str(base, "a1.nom") || input.clientName.split(" ").slice(1).join(" ") || input.clientName;
+    const numero = str(a, "k1.numero");
+    return {
+      kind,
+      title: `Checking trimestriel${numero ? ` n° ${numero}` : ""}`,
+      cover: null,
+      runningHead: "PEAK ATHLETIC FORCE  ·  Salle Médico-Sportive  ·  Checking trimestriel",
+      patient: input.clientName,
+      date,
+      greeting: [
+        `Bonjour ${civ ? `${civ} ${last}` : input.clientName},`,
+        `Voici le compte rendu de votre checking du ${date}. Tous les 3 mois, nous faisons le point ensemble : vos résultats, ce qui a changé et le plan des 3 prochains mois.`,
+        ...(str(a, "k1.contexte") ? [`Contexte : ${lower(str(a, "k1.contexte"))}.`] : []),
+      ],
+      sections: checkingSections(a, ctx, input.history),
       closing,
       signatures,
       author: input.author,

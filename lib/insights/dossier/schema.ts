@@ -1,10 +1,11 @@
 /**
  * The consultation forms, described as data (no server code here).
  *
- * Two forms, from the PDFs in public/images/consultations:
+ * Three forms; the first two come from the PDFs in public/images/consultations:
  *   - "dossier": Dossier médical PAF, sections A to F (first consultation);
  *   - "suivi":   Mon suivi PAF, the monthly point (consultation "Bilan de suivi"),
- *                with the follow-up measurements, tests and journal of section G.
+ *                with the follow-up measurements, tests and journal of section G;
+ *   - "checking": the checking done every 3 months (see checking.ts).
  *
  * Answers are one flat object, key -> string or string[]:
  *   - a field:            `${field.key}`
@@ -14,7 +15,9 @@
  *   - a section status:   `_status.${section.key}` = "done" | "skipped"
  */
 
-export type DossierKind = "dossier" | "suivi";
+import { CHECKING_SECTIONS, CHECKING_TYPE } from "./checking";
+
+export type DossierKind = "dossier" | "suivi" | "checking";
 export type Answers = Record<string, string | string[]>;
 
 export type Column = {
@@ -1543,12 +1546,14 @@ export const SUIVI_SECTIONS: Section[] = [
   },
 ];
 
-export const sectionsFor = (kind: DossierKind) => (kind === "suivi" ? SUIVI_SECTIONS : DOSSIER_SECTIONS);
+export const sectionsFor = (kind: DossierKind) =>
+  ({ dossier: DOSSIER_SECTIONS, suivi: SUIVI_SECTIONS, checking: CHECKING_SECTIONS })[kind];
 
-export const KIND_LABEL: Record<DossierKind, string> = { dossier: "Dossier médical", suivi: "Mon suivi PAF" };
+export const KIND_LABEL: Record<DossierKind, string> = { dossier: "Dossier médical", suivi: "Mon suivi PAF", checking: "Checking trimestriel" };
 
 /** The form used for a consultation type. */
-export const kindForType = (type: string): DossierKind => (type === "Bilan de suivi" ? "suivi" : "dossier");
+export const kindForType = (type: string): DossierKind => 
+  type === CHECKING_TYPE ? "checking" : type === "Bilan de suivi" ? "suivi" : "dossier";
 
 /* ------------------------------------------------------------------ */
 /* Keys                                                                */

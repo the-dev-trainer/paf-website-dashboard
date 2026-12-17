@@ -1,12 +1,13 @@
 import "server-only";
 import { sendMail } from "@/lib/mail";
 import { repo } from "../data";
-import { formatDate } from "../domain/dates";
+import { addMonths, formatDate, formatDayMonth } from "../domain/dates";
+import { CHECKING_EVERY_MONTHS } from "../dossier/checking";
 import { indicators, str, type ComputeContext, type Indicators } from "../dossier/compute";
 import { renderReportPdf } from "../dossier/pdf";
 import { buildReport, type History, type Report } from "../dossier/report";
 import { answerKeys, isComplete, kindForType, KIND_LABEL, MONTHS, type Answers, type DossierKind } from "../dossier/schema";
-import type { Client, Coach, Consultation, ConsultationDossier } from "../types";
+import type { Client, Coach, Consultation, ConsultationDossier, TrainingSession } from "../types";
 import { ServiceError } from "./errors";
 
 const stamp = () => new Date().toISOString();
@@ -68,6 +69,24 @@ function historyFor(all: Dated[], c: Consultation, current: Answers): { ctx: Com
   return { ctx: { ...ctx, previous }, history: { depart, previous, points }, baseAnswers: base?.dossier.answers };
 }
 
+/**
+ * What a checking is compared with: the start (M0, or the first point when
+ * there is no dossier médical) and the latest point of any form before it.
+ */
+function checkingHistoryFor(all: Dated[], c: Consultation, current: Answers): { ctx: ComputeContext; history: History; baseAnswers?: Answers } {
+  const base = baseDossier(all, c);
+  const ctx = contextFor("checking", c.date, base);
+  const points = all
+    .filter((x) => (x === base || x.dossier.kind !== "dossier") && before(x, c))
+    .map((x) => ({ date: x.date, values: indicators(x.dossier.answers, { ...ctx, kind: x.dossier.kind, date: x.date }) }));
+  const depart = points[0]?.values ?? null;
+  const previous = points.at(-1)?.values ?? null;
+  const curve = [...points.map((p) => ({ label: formatDayMonth(p.date), value: p.values.poids })), { label: formatDayMonth(c.date), value: indicators(current, ctx).poids }];
+  // The start and the latest points: more would not be readable.
+  const shown = curve.length > 8 ? [curve[0], ...curve.slice(-7)] : curve;
+  return { ctx: { ...ctx, previous }, history: { depart, previous, points: shown }, baseAnswers: base?.dossier.answers };
+}
+
 /* ------------------------------------------------------------------ */
 /* Reading                                                             */
 /* ------------------------------------------------------------------ */
@@ -79,7 +98,7 @@ export type DossierView = {
   kind: DossierKind;
   ctx: ComputeContext;
   history: History | null;
-  /** For a monthly point: the client's dossier médical (civility, name). */
+  /** For a monthly point or a checking: the client's dossier médical (civility, name). */
   baseAnswers?: Answers;
   professionalName: string;
 };
@@ -95,8 +114,8 @@ export async function getDossierView(consultationId: string): Promise<DossierVie
   ]);
   const kind = dossier?.kind ?? kindForType(consultation.type);
   const base = { consultation, client, dossier, kind, professionalName: pro?.name ?? "PAF" };
-  if (kind === "suivi") {
-    const { ctx, history, baseAnswers } = historyFor(all, consultation, dossier?.answers ?? {});
+  if (kind !== "dossier") {
+    const { ctx, history, baseAnswers } = (kind === "checking" ? checkingHistoryFor : historyFor)(all, consultation, dossier?.answers ?? {});
     return { ...base, ctx, history, baseAnswers };
   }
   return { ...base, ctx: contextFor("dossier", consultation.date, null), history: null };
@@ -125,7 +144,7 @@ export function defaultRecipient(view: DossierView): string {
 /* Writing                                                             */
 /* ------------------------------------------------------------------ */
 
-function prefill(kind: DossierKind, c: Consultation, client: Client | null, all: Dated[]): Answers {
+function prefill(kind: DossierKind, c: Consultation, client: Client | null, all: Dated[], sessions: TrainingSession[]): Answers {
   const a: Answers = {};
   if (kind === "dossier") {
     // Identity known from an earlier dossier of the same client.
@@ -146,6 +165,26 @@ function prefill(kind: DossierKind, c: Consultation, client: Client | null, all:
     a["a4.date"] = c.date;
     return a;
   }
+  if (kind === "checking") {
+    const done = all.filter((x) => x.dossier.kind === "checking" && before(x, c));
+    const last = done.at(-1)?.dossier.answers ?? {};
+    const m0 = baseDossier(all, c)?.dossier.answers ?? {};
+    const known: [string, string][] = [
+      ["k1.naissance", str(last, "k1.naissance") || str(m0, "a1.naissance")],
+      ["k1.sexe", str(last, "k1.sexe") || str(m0, "a1.sexe")],
+      ["k3.taille", str(last, "k3.taille") || str(m0, "c2.taille")],
+      ["k1.objectifs", str(last, "k7.objectifs")],
+      ["k2.traitements", str(last, "k2.traitements")],
+    ];
+    for (const [k, v] of known) if (v) a[k] = v;
+    a["k1.numero"] = String(done.length + 1);
+    a["k1.date"] = c.date;
+    a["k1.prochain"] = addMonths(c.date, CHECKING_EVERY_MONTHS);
+    // Sessions since the last checking, 3 months back at most for a first one.
+    const since = done.at(-1)?.date ?? addMonths(c.date, -CHECKING_EVERY_MONTHS);
+    a["k5.realisees"] = String(sessions.filter((s) => s.status === "completed" && s.performedOn > since && s.performedOn <= c.date).length);
+    return a;
+  }
   const earlier = all.filter((x) => x.dossier.kind === "suivi" && before(x, c));
   a["s1.date"] = c.date;
   a["s1.mois"] = MONTHS[Math.min(earlier.length, MONTHS.length - 1)];
@@ -164,13 +203,17 @@ export async function openDossier(actor: Coach, consultationId: string): Promise
   const existing = await repo.dossiers.findByConsultation(c.id);
   if (existing) return existing;
   const kind = kindForType(c.type);
-  const [client, all] = await Promise.all([c.clientId ? repo.clients.get(c.clientId) : null, clientDossiers(c.clientId)]);
+  const [client, all, sessions] = await Promise.all([
+    c.clientId ? repo.clients.get(c.clientId) : null,
+    clientDossiers(c.clientId),
+    kind === "checking" && c.clientId ? repo.sessions.list({ clientId: c.clientId }) : [],
+  ]);
   try {
     return await repo.dossiers.create({
       consultationId: c.id,
       clientId: c.clientId,
       kind,
-      answers: prefill(kind, c, client, all),
+      answers: prefill(kind, c, client, all, sessions),
       status: "draft",
       completedAt: null,
       completedBy: null,
@@ -256,7 +299,7 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, "");
 
 export function pdfFilename(report: Report, view: DossierView) {
-  const what = report.kind === "suivi" ? "mon-suivi-paf" : "compte-rendu";
+  const what = { dossier: "compte-rendu", suivi: "mon-suivi-paf", checking: "checking-paf" }[report.kind];
   return `${what}-${slug(report.patient) || "client"}-${view.consultation.date}.pdf`;
 }
 
@@ -274,17 +317,19 @@ export async function sendReport(actor: Coach, consultationId: string, to: strin
   if (view.dossier.status !== "completed") throw new ServiceError("Finalisez le dossier avant d’envoyer le compte rendu.");
   const { report, pdf, filename } = await reportPdf(view);
   const first = view.client?.firstName ?? report.patient.split(" ")[0];
-  const what = report.kind === "suivi" ? `votre point de suivi${report.title.includes("·") ? ` (${report.title.split("· ")[1]})` : ""}` : "votre consultation";
+  const what = report.kind === "checking" ? "votre checking trimestriel" : report.kind === "suivi" ? `votre point de suivi${report.title.includes("·") ? ` (${report.title.split("· ")[1]})` : ""}` : "votre consultation";
   try {
     await sendMail({
       to: address,
-      subject: report.kind === "suivi" ? `${report.title} · Peak Athletic Force` : `Compte rendu de votre consultation du ${formatDate(view.consultation.date)}`,
+      // Reports always go out under the doctor's name, whoever clicks "Envoyer".
+      fromName: "Docteur Aroua · Peak Athletic Force",
+      subject: report.kind !== "dossier" ? `${report.title} · Peak Athletic Force` : `Compte rendu de votre consultation du ${formatDate(view.consultation.date)}`,
       text: [
         `Bonjour ${first},`,
         `Vous trouverez en pièce jointe le compte rendu de ${what} du ${formatDate(view.consultation.date)} chez Peak Athletic Force.`,
         "Ce document contient des informations médicales personnelles : conservez-le et ne le transférez qu’aux professionnels de santé qui vous suivent.",
         "Pour toute question, répondez simplement à cet e-mail ou appelez-nous au 78 119 96 13 · 77 820 84 21.",
-        `À très bientôt,\n${report.author} · Peak Athletic Force\nFann Hock, rue 53`,
+        `À très bientôt,\nDocteur Aroua · Peak Athletic Force\nFann Hock, rue 53`,
       ].join("\n\n"),
       attachments: [{ filename, content: pdf, contentType: "application/pdf" }],
     });

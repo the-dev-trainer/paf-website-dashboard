@@ -6,10 +6,11 @@ import { SignFeedback } from "@/components/client-space/SignFeedback";
 import { PackRecap } from "@/components/insights/clients/PackRecap";
 import { UpcomingSessions } from "@/components/client-space/UpcomingSessions";
 import { IconAlert, IconCheck, IconLogout } from "@/components/insights/icons";
+import { ClientPresence } from "@/components/insights/Presence";
 import { Toaster } from "@/components/insights/Toaster";
 import { Avatar, btn, PackPill, PageSkeleton, Panel, Pill, ProgressBar } from "@/components/insights/ui";
 import { requireClient } from "@/lib/insights/auth/dal";
-import { formatDate, todayISO } from "@/lib/insights/domain/dates";
+import { formatDate, monthsBetween, todayISO } from "@/lib/insights/domain/dates";
 import { packLabel } from "@/lib/insights/domain/packs";
 import { getClientSpace } from "@/lib/insights/services/queries";
 import { clientSignOut } from "./actions";
@@ -50,13 +51,15 @@ async function ClientSpace() {
   const me = await requireClient();
   const data = await getClientSpace(me.id);
   if (!data) notFound();
-  const { client, coach, pack, progress, expired, sessions, upcoming, cancelled, cancellations, toSign, recaps } = data;
+  const { client, coach, pack, progress, expired, sessions, upcoming, cancelled, cancellations, toSign, recaps, memberSince } = data;
   const recapsToSign = recaps.filter((r) => r.status === "client");
   const signedRecaps = recaps.filter((r) => r.status === "coach" || r.status === "done");
   const today = todayISO();
+  const months = monthsBetween(memberSince, today);
 
   return (
     <>
+      <ClientPresence />
       <header className="border-b border-in-border bg-in-surface">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-3">
@@ -77,6 +80,12 @@ async function ClientSpace() {
           <div>
             <h1 className="text-[1.6rem] leading-tight font-semibold tracking-[-0.015em]">Bonjour {client.firstName}</h1>
             <p className="mt-1 text-sm text-in-muted">Voici où vous en êtes dans votre accompagnement.</p>
+            <p className="mt-3 inline-flex flex-wrap items-baseline gap-x-2 rounded-lg bg-in-accent-soft px-3.5 py-2 text-sm text-in-accent-text">
+              <span className="font-semibold tabular-nums">
+                {months === 0 ? "Votre premier mois avec nous" : `${months} mois avec nous`}
+              </span>
+              <span className="text-xs">depuis le {formatDate(memberSince)}</span>
+            </p>
           </div>
           {coach && (
             <p className="flex items-center gap-2.5 text-sm text-in-muted">

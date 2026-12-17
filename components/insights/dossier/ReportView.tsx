@@ -133,7 +133,7 @@ function BlockView({ block }: { block: Block }) {
 }
 
 function Chart({ block }: { block: Extract<Block, { t: "chart" }> }) {
-  const slots = Math.max(block.points.length, 7);
+  const slots = Math.max(block.points.length, block.dated ? 2 : 7);
   const values = [...block.points.map((p) => p.value), block.target].filter((v): v is number => v != null);
   if (!values.length) return null;
   const lo = Math.floor(Math.min(...values) - 2);
@@ -167,7 +167,7 @@ function Chart({ block }: { block: Extract<Block, { t: "chart" }> }) {
         ))}
         {Array.from({ length: slots }, (_, i) => (
           <text key={i} x={x(i)} y={H - 6} fontSize="10" fontWeight="600" fill={C.deep} textAnchor="middle">
-            {block.points[i]?.label ?? `M${i}`}
+            {block.points[i]?.label ?? (block.dated ? "" : `M${i}`)}
           </text>
         ))}
       </svg>

@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { wrongDoorMessage } from "@/lib/auth/account-kind";
-import { activeClientForUser, requireClient } from "@/lib/insights/auth/dal";
+import { activeClientForUser, getAuthUser, requireClient } from "@/lib/insights/auth/dal";
 import { cancelBookingAsClient } from "@/lib/insights/services/bookings";
 import { ServiceError } from "@/lib/insights/services/errors";
 import { signSessionFeedback } from "@/lib/insights/services/feedback";
+import { recordSignOut } from "@/lib/insights/services/presence";
 import { signRecapAsClient } from "@/lib/insights/services/recaps";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { INVALID, isValid, loginSchema, parsed, zId } from "@/lib/validation";
@@ -49,6 +50,9 @@ export async function clientSignIn(_prev: ClientLoginState, formData: FormData):
 }
 
 export async function clientSignOut() {
+  const user = await getAuthUser();
+  const client = user && (await activeClientForUser(user.id));
+  if (client) await recordSignOut({ id: client.id, kind: "client" });
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
   redirect("/espace-client/connexion");

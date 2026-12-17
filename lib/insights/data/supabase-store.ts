@@ -11,7 +11,9 @@ import type {
   Consultation,
   ConsultationDossier,
   Notification,
+  Presence,
   TrainingSession,
+  UserEvent,
 } from "../types";
 import type { InsightsRepository } from "./repository";
 
@@ -54,8 +56,8 @@ function fail(error: PostgrestError): never {
     if (error.message.includes("consultations_one_per_slot"))
       throw new ServiceError("Ce créneau vient d’être réservé. Choisissez un autre horaire.");
   }
-  // A value a newer migration allows (e.g. payment status "rejected").
-  if (error.code === "23514" && error.message.includes("payment_status_check"))
+  // A value a newer migration allows (e.g. payment status "rejected", form "checking").
+  if (error.code === "23514" && /payment_status_check|dossiers_kind_check/.test(error.message))
     throw new ServiceError("La base de données n’est pas à jour : exécutez la dernière migration Supabase.");
   if (error.code === "42703" || error.code === "PGRST204" || error.code === "42P01" || error.code === "PGRST205") {
     console.error("[Supabase] Missing column or table: run the latest migration in supabase/migrations.", error);
@@ -120,6 +122,8 @@ const consultations = table<Consultation>("consultations");
 const notifications = table<Notification>("notifications");
 const dossiers = table<ConsultationDossier>("consultation_dossiers");
 const activity = table<ActivityEntry>("activity_log", { column: "created_at", ascending: false });
+const presence = table<Presence>("user_presence");
+const events = table<UserEvent>("user_events");
 
 /**
  * Feedback columns come from a later migration: give them their empty value
@@ -218,6 +222,26 @@ export const supabaseRepository: InsightsRepository = {
       return (data ?? []).map((r) => fromRow<ActivityEntry>(r));
     },
     create: activity.create,
+  },
+  presence: {
+    list: presence.list,
+    get: presence.get,
+    async save({ id, ...data }) {
+      const { error } = await db().from("user_presence").upsert({ id, ...toRow(data) });
+      if (error) fail(error);
+    },
+  },
+  events: {
+    async list(limit) {
+      const { data, error } = await db().from("user_events").select("*").order("created_at", { ascending: false }).limit(limit);
+      if (error) fail(error);
+      return (data ?? []).map((r) => fromRow<UserEvent>(r));
+    },
+    create: events.create,
+    async deleteBefore(isoTimestamp) {
+      const { error } = await db().from("user_events").delete().lt("created_at", isoTimestamp);
+      if (error) fail(error);
+    },
   },
   // See the note on `transaction` in repository.ts.
   transaction: (fn) => fn(supabaseRepository),

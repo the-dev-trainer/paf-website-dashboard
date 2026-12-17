@@ -50,7 +50,7 @@ Next.js server (secret key) reads or writes them, after checking who is signed i
 4. **Link the coaches.** SQL Editor, with the e-mails from step 3:
    ```sql
    update public.coaches set email = 'alioune@example.com' where name = 'Coach Alioune';
-   update public.coaches set email = 'aroua@example.com'   where name = 'Coach Aroua';
+   update public.coaches set email = 'aroua@example.com'   where name like '%Aroua';
    ```
    The first sign in links each Supabase user to its coach.
 5. **Turn off public sign ups.** Authentication > Sign In / Providers > uncheck

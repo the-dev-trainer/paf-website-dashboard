@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { PresenceDot } from "./Presence";
 import type { PackLevel, PackProgress } from "@/lib/insights/domain/packs";
 
 /* ------------------------------------------------------------------ */
@@ -109,7 +110,7 @@ export function ProgressBar({
 
 const initials = (name: string) =>
   name
-    .replace(/^Coach\s+/i, "")
+    .replace(/^(Coach|Docteur|Dr\.?)\s+/i, "")
     .split(/\s+/)
     .map((w) => w[0])
     .join("")
@@ -121,19 +122,29 @@ export function Avatar({
   src,
   size = 36,
   className = "",
+  presenceId,
 }: {
   name: string;
   src?: string | null;
   size?: number;
   className?: string;
+  /** Coach or client id: adds their connected / idle / disconnected dot (coach dashboard only). */
+  presenceId?: string;
 }) {
-  return (
+  const picture = (
     <span
       className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-in-accent-soft font-semibold text-in-accent-text ${className}`}
       style={{ width: size, height: size, fontSize: size * 0.36 }}
       aria-hidden="true"
     >
       {src ? <Image src={src} alt="" fill sizes={`${size * 2}px`} className="object-cover object-[50%_25%]" /> : initials(name)}
+    </span>
+  );
+  if (!presenceId) return picture;
+  return (
+    <span className="relative inline-flex shrink-0">
+      {picture}
+      <PresenceDot id={presenceId} size={size} />
     </span>
   );
 }

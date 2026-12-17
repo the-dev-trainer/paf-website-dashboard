@@ -2,7 +2,7 @@ import "server-only";
 import { canSeeClient, canSeeConsultations, canSeeFeedback, canSeeNotification } from "../auth/access";
 import { repo } from "../data";
 import { todayISO } from "../domain/dates";
-import { averageRating, LOW_RATING_MAX } from "../domain/feedback";
+import { averageRating, coachScores, LOW_RATING_MAX } from "../domain/feedback";
 import { isExpired, packProgress, type PackProgress } from "../domain/packs";
 import { byDateTime, cancellationAllowance, isUpcoming } from "../domain/bookings";
 import { buildRecap, canSignAsCoach, listClientRecaps } from "./recaps";
@@ -39,6 +39,11 @@ function summarize(
     expired: pack ? isExpired(pack, today) : false,
   };
 }
+
+/** The client's first day: their file, first pack or first session, whichever is oldest. */
+const memberSince = (client: Client, packs: ClientPack[], sessions: TrainingSession[]) =>
+  [client.createdAt.slice(0, 10), ...packs.map((p) => p.startDate), ...sessions.filter((s) => s.status === "completed").map((s) => s.performedOn)]
+    .sort()[0];
 
 /** Activity other coaches do not see: ratings, recaps, consultations, coach management. */
 const HIDDEN_ACTIVITY = new Set<ActivityEntry["type"]>([
@@ -144,6 +149,7 @@ export async function getClientDetail(id: string) {
   };
   return {
     ...summary,
+    memberSince: memberSince(client, packs, sessions),
     coaches,
     history,
     activity,
@@ -175,6 +181,7 @@ export async function getClientSpace(clientId: string) {
     .sort((a, b) => b.performedOn.localeCompare(a.performedOn));
   return {
     client,
+    memberSince: memberSince(client, packs, sessions),
     coach: coach ? { name: coach.name, avatar: coach.avatar } : null,
     pack,
     progress: pack ? packProgress(pack, sessions) : null,
@@ -233,6 +240,37 @@ export async function listConsultations(): Promise<ConsultationView[]> {
     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
 }
 
+/**
+ * Clients' ratings of each coach, from the sessions the coach recorded. Only
+ * ratings signed by the client count, so a coach cannot rate themselves. The
+ * score comes out every ten signed ratings: see `coachScores`.
+ */
+function rateCoaches(coaches: Coach[], sessions: TrainingSession[]) {
+  const rated = sessions.filter((s) => s.status === "completed" && s.feedbackRating !== null);
+  return coaches
+    .map((coach) => {
+      const mine = rated.filter((s) => s.coachId === coach.id);
+      const signed = mine.flatMap((s) => (s.clientSignedAt ? [{ id: s.id, rating: s.feedbackRating as number, signedAt: s.clientSignedAt }] : []));
+      const { scores, pending: towardsNext } = coachScores(signed);
+      return {
+        coach,
+        /** Newest first. */
+        scores: scores.reverse(),
+        towardsNext,
+        count: signed.length,
+        low: signed.filter((r) => r.rating <= LOW_RATING_MAX).length,
+        toSign: mine.length - signed.length,
+      };
+    })
+    .filter((r) => r.coach.active || r.count > 0);
+}
+
+/** Every coach's scores (admins only). */
+export async function listCoachScores() {
+  const [coaches, sessions] = await Promise.all([repo.coaches.list(), repo.sessions.list()]);
+  return rateCoaches(coaches, sessions);
+}
+
 /** What the overview shows to `viewer`: everything for an admin, their own clients otherwise. */
 export async function getOverview(viewer: Coach) {
   const admin = canSeeFeedback(viewer);
@@ -253,20 +291,6 @@ export async function getOverview(viewer: Coach) {
     .filter((p) => p.recapClientSignedAt && !p.recapCoachSignedAt && visible.has(p.clientId))
     .filter((p) => canSignAsCoach(viewer, { coachId: p.recapCoachId }))
     .map((p) => ({ pack: p, client: summaries.find((s) => s.client.id === p.clientId)!.client }));
-  // Clients' ratings of each coach, from the sessions the coach recorded.
-  // Only ratings signed by the client count, so a coach cannot rate themselves.
-  const rated = sessions.filter((s) => s.status === "completed" && s.feedbackRating !== null);
-  const coachRatings = coaches.map((coach) => {
-    const mine = rated.filter((s) => s.coachId === coach.id);
-    const signed = mine.filter((s) => s.clientSignedAt).map((s) => s.feedbackRating as number);
-    return {
-      coach,
-      average: averageRating(signed),
-      count: signed.length,
-      low: signed.filter((r) => r <= LOW_RATING_MAX).length,
-      pending: mine.length - signed.length,
-    };
-  });
   const active = summaries.filter((s) => s.client.status === "active");
   const withPack = active.filter((s) => s.progress && s.progress.remaining > 0);
   const upcoming = consultations.filter((c) => c.status === "scheduled" && c.date >= today);
@@ -288,7 +312,7 @@ export async function getOverview(viewer: Coach) {
     upcoming: upcoming.slice(0, 5),
     activity: activity as ActivityEntry[],
     // Ratings are for admins only.
-    coachRatings: admin ? coachRatings.filter((r) => r.coach.active || r.count > 0) : null,
+    coachRatings: admin ? rateCoaches(coaches, sessions) : null,
     recapsToSign,
   };
 }

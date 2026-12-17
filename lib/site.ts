@@ -28,7 +28,7 @@ export const site = {
   shortName: "PAF",
   tagline: "Coaching sportif et santé",
   description:
-    "Coaching sportif, consultations santé et programmes en ligne avec Coach Aroua et Coach Alioune. Calisthenics, renforcement, mobilité et nutrition.",
+    "Coaching sportif, consultations santé et programmes en ligne avec Docteur Aroua et Coach Alioune. Calisthenics, renforcement, mobilité et nutrition.",
   url: "https://www.peakathleticforce.com", // [domaine à confirmer]
 };
 
@@ -399,15 +399,15 @@ export type HeroSlide = ImageRef & {
 export const heroSlides: HeroSlide[] = [
   {
     src: "/images/hero/fondateurs-aroua-alioune.jpg",
-    alt: "Coach Aroua et Coach Alioune, fondateurs de Peak Athletic Force, devant le logo PAF",
+    alt: "Docteur Aroua et Coach Alioune, fondateurs de Peak Athletic Force, devant le logo PAF",
     placeholder: "Photo : les fondateurs",
-    caption: "Coach Aroua & Coach Alioune",
+    caption: "Docteur Aroua & Coach Alioune",
     focus: "50% 30%",
     blur: "data:image/jpeg;base64,/9j/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAAPAAwDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAABQQG/8QAHxAAAgICAgMBAAAAAAAAAAAAAQIDEQAFBCESExVB/8QAFQEBAQAAAAAAAAAAAAAAAAAAAQL/xAAVEQEBAAAAAAAAAAAAAAAAAAAAAf/aAAwDAQACEQMRAD8Af5PISAurFKVfKr/MrgkjmgSRSCGF9ZgdjO30pg7sw9d94tqJGOuiIdhYurwqn//Z",
   },
   {
     src: "/images/hero/seance-entrainement.jpg",
-    alt: "Coach Alioune accompagne Coach Aroua lors d’un exercice d’équilibre sur ballon",
+    alt: "Coach Alioune accompagne Docteur Aroua lors d’un exercice d’équilibre sur ballon",
     placeholder: "Photo : séance d’entraînement",
     caption: "En séance",
     focus: "55% 45%",
@@ -456,7 +456,7 @@ export type Founder = {
 
 export const founders: Founder[] = [
   {
-    name: "Coach Aroua",
+    name: "Docteur Aroua",
     role: "Co-fondatrice",
     titles: [
       "Médecin généraliste",
@@ -464,7 +464,7 @@ export const founders: Founder[] = [
       "Co-fondatrice de Peak Athletic Force (PAF)",
     ],
     bio: [
-      "Coach Aroua est médecin généraliste et co-fondatrice de Peak Athletic Force. Elle intervient dans l’accompagnement médico-sportif des clients, en mettant son expertise médicale au service d’une approche globale, individualisée et durable de la santé et de la performance physique.",
+      "Docteur Aroua est médecin généraliste et co-fondatrice de Peak Athletic Force. Elle intervient dans l’accompagnement médico-sportif des clients, en mettant son expertise médicale au service d’une approche globale, individualisée et durable de la santé et de la performance physique.",
       "Elle assure les consultations initiales, l’évaluation des besoins et l’analyse des paramètres de santé et de la composition corporelle, afin de mieux comprendre le profil de chaque client et d’orienter son accompagnement.",
       "Elle contribue également à l’élaboration et à l’adaptation des stratégies nutritionnelles, en tenant compte des objectifs, des habitudes alimentaires, des besoins physiologiques et des éventuelles contraintes médicales de chacun.",
       "Tout au long du parcours, elle assure un suivi régulier des indicateurs de progression, évalue les résultats et ajuste les recommandations lorsque cela est nécessaire. Son rôle est de veiller à ce que chaque client bénéficie d’un accompagnement cohérent, adapté et respectueux de sa santé.",
@@ -473,8 +473,8 @@ export const founders: Founder[] = [
     ],
     image: {
       src: "/images/fondateurs/coach-aroua.jpg",
-      alt: "Portrait de Coach Aroua, co-fondatrice de Peak Athletic Force",
-      placeholder: "Portrait : Coach Aroua",
+      alt: "Portrait de Docteur Aroua, co-fondatrice de Peak Athletic Force",
+      placeholder: "Portrait : Docteur Aroua",
       blur: "data:image/jpeg;base64,/9j/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAAPAAwDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAABQQG/8QAHhAAAgICAgMAAAAAAAAAAAAAAQMCEgAEBjERIVH/xAAVAQEBAAAAAAAAAAAAAAAAAAABAv/EABYRAQEBAAAAAAAAAAAAAAAAAAEAEf/aAAwDAQACEQMRAD8AUfEa64idQuRERloUuo8gdZmOROYrc1KsNDIGuLxYPfff3BVq1b//2Q==",
     } satisfies ImageRef,
   },
